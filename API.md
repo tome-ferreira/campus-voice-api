@@ -1,0 +1,250 @@
+# API do CampusVoice
+
+API em Node.js + Express que serve a app `campus-voice`. É **dona de toda a lógica**: cálculos (scores, contagens, percentagens), regras de negócio, validação, permissões e textos formatados em PT-PT. A app limita-se a mostrar o que recebe.
+
+## Arrancar
+
+```bash
+npm install
+cp .env.example .env     # PORT=3001, CORS_ORIGIN=http://localhost:3000
+npm start                # ou: npm run dev (reinicia ao gravar, node --watch)
+```
+
+A API fica em `http://localhost:3001`. Os dados vivem **em memória**: são semeados a partir dos mocks da app ao arrancar e voltam ao início sempre que a API reinicia (ou com `POST /dev/reset`).
+
+Testes: com a API a correr, `npm test` (corre a coleção Postman com Newman).
+
+## Utilizadores de exemplo
+
+Só estas duas contas conseguem fazer login (passwords em texto simples **de propósito nesta fase**):
+
+| Email | Password | Papel |
+|---|---|---|
+| `ana.silva@ipvc.pt` | `password123` | utilizador comum |
+| `admin@ipvc.pt` | `password123` | admin (conta protegida, `isProtected: true`) |
+
+Os restantes utilizadores do seed (`u2`…`u15`, `helena.brito@ipvc.pt`, admin) existem como autores e votantes, mas não têm password.
+
+## Token
+
+1. `POST /auth/login` devolve `{ token, user }`.
+2. As rotas protegidas recebem `Authorization: Bearer <token>`.
+3. O token é um UUID guardado num objeto de sessões em memória (`token → id do utilizador`). Não expira; deixa de valer com `POST /auth/logout`, quando o utilizador é apagado ou quando a API reinicia.
+
+Níveis de acesso usados abaixo: **nenhuma**, **utilizador** (qualquer sessão válida), **admin** (sessão com `role: "admin"`).
+
+## Formato dos erros
+
+Todos os erros têm uma `message` em PT-PT. Os erros de validação (`400`) trazem também `errors`, com uma mensagem por campo:
+
+```json
+{
+  "message": "Verifica os campos assinalados.",
+  "errors": {
+    "title": "Indica um título.",
+    "options.1": "Esta opção está repetida."
+  }
+}
+```
+
+Nos arrays, os erros de cada elemento usam a chave `campo.<índice>` (ex.: `options.1`).
+
+| Código | Quando |
+|---|---|
+| `200` | OK |
+| `201` | Criado |
+| `204` | OK sem corpo (logout, apagar sugestão/utilizador, reset) |
+| `400` | Validação (`errors` por campo) ou JSON inválido |
+| `401` | Sem token, token inválido, credenciais erradas |
+| `403` | Sem permissão (não é admin, admin a participar, conta protegida/própria) |
+| `404` | Recurso ou rota inexistente |
+| `409` | Conflito de estado (sugestão aplicada, votação fechada/aberta) |
+| `501` | Funcionalidade ainda não disponível |
+
+## Objetos devolvidos
+
+Os valores crus vêm ao lado dos formatados (`createdAt` + `createdAtLabel`) e cada item traz flags `can*` calculadas para quem está a ver.
+
+### Utilizador (`/auth/me`, `PATCH /me`, `login.user`)
+```json
+{
+  "id": "u1", "firstName": "Ana", "lastName": "Silva", "name": "Ana Silva",
+  "email": "ana.silva@ipvc.pt", "role": "user", "roleLabel": "Utilizador",
+  "isProtected": false, "greeting": "Olá Ana"
+}
+```
+Na lista de administração (`GET /users`) vem sem `greeting` e com `isCurrentUser`, `canChangeRole`, `canDelete` e `lockReason` (`"Conta protegida"`, `"Não podes alterar a tua própria conta"` ou `null`).
+
+### Sugestão
+```json
+{
+  "id": "s1", "title": "Mobiliário de jardim", "body": "…",
+  "author": { "id": "u2", "name": "Rita Costa", "firstName": "Rita" },
+  "status": "open", "statusLabel": "Aberta",
+  "createdAt": "2026-11-11T15:22:16.525Z", "createdAtLabel": "Há 2 horas",
+  "appliedAt": null, "appliedAtLabel": null,
+  "score": 14, "scoreLabel": "14", "userVote": null,
+  "commentCount": 21, "commentCountLabel": "21 comentários",
+  "canVote": true, "canComment": true, "canMarkApplied": false, "canDelete": false,
+  "votesDisabledReason": null, "deleteConfirmText": null
+}
+```
+- `userVote`: `"up"`, `"down"` ou `null` (voto de quem está a ver).
+- `appliedAtLabel`: `"Aplicada em 10/11/2026"`.
+- `votesDisabledReason`: `"Esta sugestão já foi aplicada"` para utilizadores numa sugestão aplicada.
+- `deleteConfirmText` (só admin): `"Vão ser apagados também os 21 comentários e todos os votos desta sugestão. Esta ação não pode ser desfeita."`
+
+### Secção de comentários
+```json
+{
+  "suggestionId": "s1", "commentCount": 21, "commentCountLabel": "21 comentários",
+  "canComment": true, "closedNotice": null,
+  "comments": [
+    {
+      "id": "c1", "body": "Concordo totalmente! …",
+      "author": { "id": "u4", "name": "Pedro Martins", "firstName": "Pedro" },
+      "createdAt": "…", "createdAtLabel": "Há 1 hora",
+      "canReply": true, "canDelete": false, "deleteConfirmText": null,
+      "replies": [ { "id": "c2", "…": "…", "replies": [] } ]
+    }
+  ]
+}
+```
+Comentários de topo do mais recente para o mais antigo e respostas por ordem cronológica. `closedNotice` = `"Esta sugestão foi aplicada e já não aceita comentários."` (utilizador, sugestão aplicada). `deleteConfirmText` (só admin) indica quantas respostas vão ser apagadas.
+
+### Votação
+```json
+{
+  "id": "p1", "title": "…", "description": "…",
+  "openedAt": "…", "openedAtLabel": "Abriu: 01/11/2026",
+  "closesAt": "…", "closesAtLabel": "Fecha: 14/11/2026",
+  "status": "open", "statusLabel": "Aberta",
+  "userOptionId": "p1o2", "hasVoted": true, "resultsVisible": true,
+  "options": [
+    { "id": "p1o1", "label": "Abrir até à meia-noite", "percentage": 60, "percentageLabel": "60%" }
+  ],
+  "canVote": true, "canClose": false, "canReopen": false
+}
+```
+- `openedAtLabel` diz `"Abre: …"` se ainda não abriu; `closesAtLabel` diz `"Fechou: …"` se já fechou.
+- `status` é derivado de `closesAt` (`agora >= closesAt` → `closed`).
+- **Resultados**: o utilizador só os recebe depois de votar ou com a votação fechada (`resultsVisible`); antes disso as opções vêm só com `id` e `label`.
+- **Admin** recebe sempre os resultados e ainda `voteCount`, `voteCountLabel` (`"9 votos"`) e `isLeading` por opção, mais `totalVotes` e `totalVotesLabel`.
+- **Voto secreto**: nenhuma resposta diz quem votou em quê.
+
+## Endpoints
+
+### Auth
+
+| Método | URL | Auth | Body | Resposta |
+|---|---|---|---|---|
+| POST | `/auth/login` | nenhuma | `{ email, password }` | `200 { token, user }` |
+| POST | `/auth/logout` | utilizador | – | `204` |
+| GET | `/auth/me` | utilizador | – | `200` utilizador (com `greeting`) |
+| POST | `/auth/register` | nenhuma | `{ firstName, lastName, email, password, confirmPassword }` | `501` |
+| POST | `/auth/confirm-email` | nenhuma | `{ code }` | `501` |
+| POST | `/auth/resend-code` | nenhuma | `{ email }` | `501` |
+| POST | `/auth/forgot-password` | nenhuma | `{ email }` | `501` |
+
+- Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos.".
+- Os endpoints `501` **validam primeiro o body** (`400` com `errors`, ex.: email tem de ser `@ipvc.pt`, password ≥ 8 caracteres, passwords iguais, código de 6 dígitos) e depois respondem `501 { "message": "Funcionalidade ainda não disponível" }`.
+
+### Perfil (`/me`)
+
+| Método | URL | Auth | Body | Resposta |
+|---|---|---|---|---|
+| PATCH | `/me` | utilizador | `{ firstName, lastName }` | `200` utilizador |
+| GET | `/me/suggestions` | utilizador | – | `200` sugestões do próprio, mais recentes primeiro |
+| PUT | `/me/password` | utilizador | `{ currentPassword, newPassword, confirmNewPassword }` | `501` |
+
+Erros: `400` (nome/apelido vazios; password: atual em falta, nova < 8 ou igual à atual, confirmação diferente), `401`.
+
+### Sugestões
+
+| Método | URL | Auth | Body / Query | Resposta |
+|---|---|---|---|---|
+| GET | `/suggestions` | utilizador | `?sort=popular\|recent` (popular) `&status=open\|applied\|all` (all) | `200` lista |
+| GET | `/suggestions/:id` | utilizador | – | `200` sugestão |
+| POST | `/suggestions` | utilizador (role user) | `{ title, body }` | `201` sugestão |
+| POST | `/suggestions/:id/vote` | utilizador (role user) | `{ value: "up" \| "down" \| null }` | `200` sugestão atualizada |
+| POST | `/suggestions/:id/apply` | admin | – | `200` sugestão atualizada |
+| DELETE | `/suggestions/:id` | admin | – | `204` |
+
+- `popular`: score descendente (empate: mais recente). `recent`: data descendente.
+- `value: null` remove o voto; votar outra vez substitui o voto anterior.
+- Erros: `400` (sort/status inválidos; `title` obrigatório e ≤ 120; `body` ≤ 1000; `value` inválido), `401`, `403` (admin a publicar/votar; utilizador a aplicar/apagar), `404`, `409` (votar numa aplicada; aplicar uma já aplicada).
+
+Exemplo — `POST /suggestions/s1/vote` com `{ "value": "up" }` → `200` com `"score": 15, "userVote": "up"`.
+
+### Comentários
+
+| Método | URL | Auth | Body | Resposta |
+|---|---|---|---|---|
+| GET | `/suggestions/:id/comments` | utilizador | – | `200` secção de comentários |
+| POST | `/suggestions/:id/comments` | utilizador (role user) | `{ body, parentId? }` | `201 { commentId, …secção }` |
+| DELETE | `/comments/:id` | admin | – | `200` secção atualizada |
+
+- As escritas devolvem a secção inteira já atualizada (árvore e `commentCount`), para a app substituir o que mostra.
+- Erros: `400` (`body`: "Escreve um comentário." / máximo 500), `401`, `403` (admin a comentar; utilizador a apagar), `404` (sugestão, comentário pai ou comentário inexistentes), `409` (sugestão aplicada).
+
+### Votações
+
+| Método | URL | Auth | Body / Query | Resposta |
+|---|---|---|---|---|
+| GET | `/polls` | utilizador | `?sort=closingSoon\|newest` (closingSoon) | `200` lista |
+| GET | `/polls/:id` | utilizador | – | `200` votação |
+| POST | `/polls/:id/vote` | utilizador (role user) | `{ optionId }` | `200` votação com resultados |
+| POST | `/polls` | admin | `{ title, description, openedAt, closesAt, options: [string] }` | `201` votação |
+| POST | `/polls/:id/close` | admin | – | `200` votação (fechada) |
+| POST | `/polls/:id/reopen` | admin | `{ closesAt }` | `200` votação (aberta) |
+
+- `closingSoon`: abertas primeiro (a fechar mais cedo no topo), depois as fechadas mais recentes. `newest`: por `openedAt` descendente.
+- Os utilizadores só veem uma votação a partir de `openedAt`; antes disso recebem `404`. A administração vê todas.
+- Datas em ISO 8601.
+- Criar, regras: `title` obrigatório e ≤ 120; `description` obrigatória e ≤ 1000; `openedAt` e `closesAt` obrigatórias e válidas; `closesAt` no futuro e depois de `openedAt`; 2 a 10 opções, cada uma preenchida, ≤ 80 caracteres e sem repetidas (sem distinguir maiúsculas). Erros das opções em `options` (quantidade) e `options.<i>`.
+- Erros: `400` (validação, `optionId` inválido, `closesAt` em falta/no passado ao reabrir), `401`, `403` (admin a votar; utilizador em rotas de admin), `404`, `409` (votar/fechar uma votação fechada; reabrir uma aberta).
+
+Exemplo — `POST /polls/p1/reopen` com `{ "closesAt": "2020-01-01T10:00:00Z" }` → `400 { "errors": { "closesAt": "A nova data de fecho tem de ser no futuro." } }`.
+
+### Utilizadores (administração)
+
+| Método | URL | Auth | Body / Query | Resposta |
+|---|---|---|---|---|
+| GET | `/users` | admin | `?search=texto&role=user\|admin\|all` | `200` lista ordenada por nome |
+| PATCH | `/users/:id/role` | admin | `{ role: "user" \| "admin" }` | `200` utilizador |
+| DELETE | `/users/:id` | admin | – | `204` |
+
+- `search` procura no nome e no email sem distinguir maiúsculas nem acentos (`joao` encontra "João").
+- Erros: `400` (role inválido), `401`, `403` (não é admin; conta protegida; a própria conta), `404`.
+
+### Testes
+
+| Método | URL | Auth | Resposta |
+|---|---|---|---|
+| POST | `/dev/reset` | nenhuma | `204` — volta aos dados do seed |
+
+Só existe com `NODE_ENV` diferente de `production`. A coleção Postman chama-o no início para poder ser repetida.
+
+## Regras de negócio e cascatas
+
+- **A administração modera, não participa**: não publica sugestões, não vota (em sugestões ou votações) e não comenta (`403`).
+- **Sugestão aplicada** não aceita votos nem comentários novos (`409`); os existentes mantêm-se visíveis.
+- **Scores e contagens** são sempre calculados a partir dos registos: `suggestionVotes` (+1/−1 por utilizador), `comments` (inclui respostas) e `pollVotes`.
+- **Percentagens** inteiras que somam 100 (método do maior resto).
+- **Estado da votação** derivado de `closesAt`. Fechar mais cedo = `closesAt` passa a ser agora. Reabrir exige uma nova `closesAt` no futuro.
+- **Voto secreto**: os `pollVotes` nunca saem da API, nem para a administração; só contagens agregadas e o `userOptionId` do próprio.
+- **Conta protegida** (`admin@ipvc.pt`) e a **própria conta** não podem ser promovidas, despromovidas ou apagadas (`403`).
+- **Cascatas**:
+  - apagar sugestão → apaga os seus comentários (e respostas) e os seus votos;
+  - apagar comentário → apaga todas as respostas descendentes;
+  - apagar utilizador → apaga as suas sugestões (com a cascata acima), os seus comentários (com as respostas, mesmo de outras pessoas), os seus votos em sugestões, os seus votos em votações e as suas sessões.
+
+## Postman
+
+- `postman/CampusVoice.postman_collection.json` (v2.1), com pastas por recurso, uma pasta de erros e uma de cascatas. Cada pedido tem testes.
+- `postman/CampusVoice.postman_environment.json` define `baseUrl`.
+- Os pedidos de login guardam o token em `token` (usado por omissão pela coleção) e em `userToken` / `adminToken`.
+
+```bash
+npx newman run postman/CampusVoice.postman_collection.json -e postman/CampusVoice.postman_environment.json
+```
