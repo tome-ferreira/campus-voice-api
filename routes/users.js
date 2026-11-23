@@ -1,5 +1,6 @@
 const express = require("express");
 const { db } = require("../data/db");
+const { PAPEIS } = require("../data/types");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
 const { formatarUtilizadorParaAdmin } = require("../utils/respostas");
@@ -9,8 +10,6 @@ const { nomeCompleto } = require("../utils/format");
 const router = express.Router();
 
 router.use(auth, admin);
-
-const PAPEIS = ["user", "admin"];
 
 // Minúsculas e sem acentos ("joao" encontra "João")
 const normalizar = (texto) =>

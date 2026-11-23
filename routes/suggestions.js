@@ -1,5 +1,6 @@
 const express = require("express");
 const { db, criarId } = require("../data/db");
+const { ESTADOS_SUGESTAO, criarSugestao, criarVotoSugestao } = require("../data/types");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
 const { formatarSugestao } = require("../utils/respostas");
@@ -11,7 +12,7 @@ const router = express.Router();
 router.use(auth);
 
 const ORDENACOES = ["popular", "recent"];
-const ESTADOS = ["open", "applied", "all"];
+const ESTADOS = [...ESTADOS_SUGESTAO, "all"];
 
 const encontrarSugestao = (req, res) => {
   const sugestao = db.suggestions.find((s) => s.id === req.params.id);
@@ -59,15 +60,13 @@ router.post("/", (req, res) => {
   const { errors, dados } = validarSugestao(req.body);
   if (erroValidacao(res, errors)) return;
 
-  const sugestao = {
+  const sugestao = criarSugestao({
     id: criarId("s"),
     title: dados.title,
     body: dados.body,
     authorId: req.user.id,
-    createdAt: new Date().toISOString(),
-    status: "open",
-    appliedAt: null
-  };
+    createdAt: new Date().toISOString()
+  });
   db.suggestions.push(sugestao);
 
   res.status(201).json(formatarSugestao(sugestao, req.user));
@@ -91,7 +90,9 @@ router.post("/:id/vote", (req, res) => {
     (v) => !(v.suggestionId === sugestao.id && v.userId === req.user.id)
   );
   if (req.body.value) {
-    db.suggestionVotes.push({ userId: req.user.id, suggestionId: sugestao.id, value: req.body.value });
+    db.suggestionVotes.push(
+      criarVotoSugestao({ userId: req.user.id, suggestionId: sugestao.id, value: req.body.value })
+    );
   }
 
   res.json(formatarSugestao(sugestao, req.user));

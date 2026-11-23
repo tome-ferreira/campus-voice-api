@@ -1,3 +1,12 @@
+const {
+  criarUtilizador,
+  criarSugestao,
+  criarComentario,
+  criarVotacao,
+  criarVotoSugestao,
+  criarVotoVotacao
+} = require("./types");
+
 /* ---------- SEED (os mesmos dados que a app tinha em mocks/) ---------- */
 
 const MINUTO = 60 * 1000;
@@ -16,29 +25,18 @@ const idsUtilizadores = (de, ate) => {
   return ids;
 };
 
-const utilizador = (id, firstName, lastName, email) => ({
-  id,
-  firstName,
-  lastName,
-  email,
-  password: null,
-  role: "user",
-  isProtected: false
-});
+const utilizador = (id, firstName, lastName, email, extra = {}) =>
+  criarUtilizador({ id, firstName, lastName, email, ...extra });
 
 // TODO: passwords em texto simples, de propósito nesta fase. Só estas duas contas conseguem fazer login.
 const criarUsers = () => [
-  {
-    id: "a1",
-    firstName: "Administração",
-    lastName: "ESTG",
-    email: "admin@ipvc.pt",
+  utilizador("a1", "Administração", "ESTG", "admin@ipvc.pt", {
     password: "password123",
     role: "admin",
     isProtected: true
-  },
-  { ...utilizador("a2", "Helena", "Brito", "helena.brito@ipvc.pt"), role: "admin" },
-  { ...utilizador("u1", "Ana", "Silva", "ana.silva@ipvc.pt"), password: "password123" },
+  }),
+  utilizador("a2", "Helena", "Brito", "helena.brito@ipvc.pt", { role: "admin" }),
+  utilizador("u1", "Ana", "Silva", "ana.silva@ipvc.pt", { password: "password123" }),
   utilizador("u2", "Rita", "Costa", "rita.costa@ipvc.pt"),
   utilizador("u3", "João", "Pereira", "joao.pereira@ipvc.pt"),
   utilizador("u4", "Pedro", "Martins", "pedro.martins@ipvc.pt"),
@@ -55,8 +53,6 @@ const criarUsers = () => [
   utilizador("u15", "Luís", "Moreira", "luis.moreira@ipvc.pt")
 ];
 
-const aberta = { status: "open", appliedAt: null };
-
 const criarSuggestions = () => [
   {
     id: "s1",
@@ -67,8 +63,7 @@ const criarSuggestions = () => [
       "Nos dias de sol o relvado enche-se de pessoas sentadas no chão, o que mostra bem que há procura. " +
       "Seria também uma forma de aproveitar melhor um espaço que já existe e tornar o campus mais acolhedor para quem cá passa o dia inteiro.",
     authorId: "u2",
-    createdAt: horasAtras(2),
-    ...aberta
+    createdAt: horasAtras(2)
   },
   {
     id: "s2",
@@ -78,8 +73,7 @@ const criarSuggestions = () => [
       "Em época de exames é praticamente impossível aceder à plataforma de e-learning ou descarregar materiais. " +
       "Sugiro que se reforce o número de pontos de acesso e que se reveja a largura de banda disponível neste edifício.",
     authorId: "u3",
-    createdAt: minutosAtras(15),
-    ...aberta
+    createdAt: minutosAtras(15)
   },
   {
     id: "s3",
@@ -88,8 +82,7 @@ const criarSuggestions = () => [
       "Muitas salas têm apenas duas ou três tomadas, quase sempre longe das mesas. Com cada vez mais aulas a exigir portátil, " +
       "seria importante instalar calhas com tomadas ao longo das filas ou, pelo menos, extensões fixas.",
     authorId: "u6",
-    createdAt: diasAtras(1),
-    ...aberta
+    createdAt: diasAtras(1)
   },
   {
     id: "s4",
@@ -109,8 +102,7 @@ const criarSuggestions = () => [
       "O bar fecha às 18h, mas há aulas até às 23h para os estudantes em regime pós-laboral. " +
       "Seria útil prolongar o horário, nem que fosse com uma oferta mais reduzida.",
     authorId: "u10",
-    createdAt: diasAtras(3),
-    ...aberta
+    createdAt: diasAtras(3)
   },
   {
     id: "s6",
@@ -119,8 +111,7 @@ const criarSuggestions = () => [
       "Cada vez mais pessoas vêm de bicicleta para a escola, mas o único suporte que existe está ao ar livre e já não chega para todas. " +
       "Um parque coberto e com mais lugares incentivava a mobilidade sustentável.",
     authorId: "u12",
-    createdAt: horasAtras(5),
-    ...aberta
+    createdAt: horasAtras(5)
   },
   {
     id: "s7",
@@ -129,8 +120,7 @@ const criarSuggestions = () => [
       "Quem traz comida de casa tem apenas dois micro-ondas disponíveis, o que gera filas enormes à hora de almoço. " +
       "Seria ótimo ter pelo menos mais dois.",
     authorId: "u1",
-    createdAt: diasAtras(2),
-    ...aberta
+    createdAt: diasAtras(2)
   },
   {
     id: "s8",
@@ -139,14 +129,13 @@ const criarSuggestions = () => [
       "A numeração das salas no bloco B é confusa e quem chega pela primeira vez perde-se com facilidade. " +
       "Uma planta à entrada e placas nos corredores resolviam o problema.",
     authorId: "u1",
-    createdAt: diasAtras(4),
-    ...aberta
+    createdAt: diasAtras(4)
   }
-];
+].map(criarSugestao);
 
 const votosSugestao = (suggestionId, up, down = []) => [
-  ...up.map((userId) => ({ userId, suggestionId, value: "up" })),
-  ...down.map((userId) => ({ userId, suggestionId, value: "down" }))
+  ...up.map((userId) => criarVotoSugestao({ userId, suggestionId, value: "up" })),
+  ...down.map((userId) => criarVotoSugestao({ userId, suggestionId, value: "down" }))
 ];
 
 const criarSuggestionVotes = () => [
@@ -161,14 +150,8 @@ const criarSuggestionVotes = () => [
 ];
 
 // [id, suggestionId, parentId, authorId, body, createdAt]
-const comentario = (id, suggestionId, parentId, authorId, body, createdAt) => ({
-  id,
-  suggestionId,
-  parentId,
-  authorId,
-  body,
-  createdAt
-});
+const comentario = (id, suggestionId, parentId, authorId, body, createdAt) =>
+  criarComentario({ id, suggestionId, parentId, authorId, body, createdAt });
 
 const criarComments = () => [
   // "Mobiliário de jardim": 21 comentários no total
@@ -248,12 +231,12 @@ const criarPolls = () => [
       { id: "p3o3", label: "Segunda semana de maio" }
     ]
   }
-];
+].map(criarVotacao);
 
 const votosVotacao = (pollId, porOpcao) => {
   const votos = [];
   for (const optionId in porOpcao) {
-    for (const userId of porOpcao[optionId]) votos.push({ userId, pollId, optionId });
+    for (const userId of porOpcao[optionId]) votos.push(criarVotoVotacao({ userId, pollId, optionId }));
   }
   return votos;
 };

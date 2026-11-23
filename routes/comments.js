@@ -1,5 +1,6 @@
 const express = require("express");
 const { db, criarId } = require("../data/db");
+const { criarComentario } = require("../data/types");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
 const { formatarConversa } = require("../utils/respostas");
@@ -41,14 +42,14 @@ router.post("/suggestions/:id/comments", auth, (req, res) => {
     return res.status(404).json({ message: "O comentário a que estás a responder já não existe." });
   }
 
-  const comentario = {
+  const comentario = criarComentario({
     id: criarId("c"),
     suggestionId: sugestao.id,
     parentId,
     authorId: req.user.id,
     body: corpo,
     createdAt: new Date().toISOString()
-  };
+  });
   db.comments.push(comentario);
 
   res.status(201).json({ commentId: comentario.id, ...formatarConversa(sugestao, req.user) });

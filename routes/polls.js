@@ -1,5 +1,6 @@
 const express = require("express");
 const { db, criarId } = require("../data/db");
+const { criarVotacao, criarVotoVotacao } = require("../data/types");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
 const { formatarVotacao } = require("../utils/respostas");
@@ -83,7 +84,7 @@ router.post("/:id/vote", (req, res) => {
   }
 
   db.pollVotes = db.pollVotes.filter((v) => !(v.pollId === votacao.id && v.userId === req.user.id));
-  db.pollVotes.push({ userId: req.user.id, pollId: votacao.id, optionId });
+  db.pollVotes.push(criarVotoVotacao({ userId: req.user.id, pollId: votacao.id, optionId }));
 
   res.json(formatarVotacao(votacao, req.user));
 });
@@ -95,14 +96,14 @@ router.post("/", admin, (req, res) => {
   if (erroValidacao(res, errors)) return;
 
   const id = criarId("p");
-  const votacao = {
+  const votacao = criarVotacao({
     id,
     title: dados.title,
     description: dados.description,
     openedAt: dados.openedAt,
     closesAt: dados.closesAt,
     options: dados.options.map((label, i) => ({ id: id + "o" + (i + 1), label }))
-  };
+  });
   db.polls.push(votacao);
 
   res.status(201).json(formatarVotacao(votacao, req.user));

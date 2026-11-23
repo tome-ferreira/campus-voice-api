@@ -24,6 +24,7 @@ API em Node.js + Express que serve a app `../campus-voice`. Contrato completo em
 
 ```
 server.js              app, cors, json, monta as rotas, /dev/reset, 404/500, listen
+data/types.js          modelos dos dados (criarUtilizador, criarSugestao, ...) e listas de valores; seed e rotas criam registos só por aqui
 data/seed.js           dados iniciais (os mesmos da app antes da API)
 data/db.js             arrays em memória (users, suggestions, comments, polls, suggestionVotes, pollVotes, sessions) + reset()
 middleware/auth.js     Bearer token → req.user (401)
