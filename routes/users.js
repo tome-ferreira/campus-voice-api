@@ -1,5 +1,6 @@
 const express = require("express");
-const { db } = require("../data/db");
+const { carregarDados } = require("../data/db");
+const { User } = require("../data/models");
 const { PAPEIS } = require("../data/types");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
@@ -16,8 +17,8 @@ const normalizar = (texto) =>
   texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-PT").trim();
 
 // A conta protegida e a própria conta não podem ser alteradas
-const encontrarAlteravel = (req, res) => {
-  const user = db.users.find((u) => u.id === req.params.id);
+const encontrarAlteravel = async (req, res) => {
+  const user = await User.findOne({ id: req.params.id }).lean();
 
   if (!user) {
     res.status(404).json({ message: "Este utilizador não existe ou foi removido." });
@@ -34,7 +35,7 @@ const encontrarAlteravel = (req, res) => {
   return user;
 };
 
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   const pesquisa = normalizar(String(req.query.search || ""));
   const role = req.query.role || "all";
 
@@ -45,7 +46,8 @@ router.get("/", (req, res) => {
     });
   }
 
-  const utilizadores = db.users
+  const dados = await carregarDados();
+  const utilizadores = dados.users
     .filter((u) => role === "all" || u.role === role)
     .filter((u) => !pesquisa || normalizar(nomeCompleto(u) + " " + u.email).includes(pesquisa))
     .sort((a, b) => nomeCompleto(a).localeCompare(nomeCompleto(b), "pt-PT"))
@@ -54,7 +56,7 @@ router.get("/", (req, res) => {
   res.json(utilizadores);
 });
 
-router.patch("/:id/role", (req, res) => {
+router.patch("/:id/role", async (req, res) => {
   if (!PAPEIS.includes(req.body.role)) {
     return res.status(400).json({
       message: "Verifica os campos assinalados.",
@@ -62,19 +64,20 @@ router.patch("/:id/role", (req, res) => {
     });
   }
 
-  const user = encontrarAlteravel(req, res);
+  const user = await encontrarAlteravel(req, res);
   if (!user) return;
 
   user.role = req.body.role;
+  await User.updateOne({ id: user.id }, { $set: { role: user.role } });
   res.json(formatarUtilizadorParaAdmin(user, req.user));
 });
 
 // Apaga também sugestões, comentários (com respostas), votos em sugestões e votos em votações
-router.delete("/:id", (req, res) => {
-  const user = encontrarAlteravel(req, res);
+router.delete("/:id", async (req, res) => {
+  const user = await encontrarAlteravel(req, res);
   if (!user) return;
 
-  apagarUtilizador(user.id);
+  await apagarUtilizador(user.id);
   res.status(204).end();
 });
 

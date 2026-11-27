@@ -1,5 +1,6 @@
 const express = require("express");
-const { db, criarId } = require("../data/db");
+const { carregarDados, criarId } = require("../data/db");
+const { Comment, Suggestion } = require("../data/models");
 const { criarComentario } = require("../data/types");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
@@ -11,21 +12,22 @@ const router = express.Router();
 
 // As respostas de escrita devolvem a secção de comentários inteira, já atualizada.
 
-router.get("/suggestions/:id/comments", auth, (req, res) => {
-  const sugestao = db.suggestions.find((s) => s.id === req.params.id);
+router.get("/suggestions/:id/comments", auth, async (req, res) => {
+  const sugestao = await Suggestion.findOne({ id: req.params.id }).lean();
   if (!sugestao) {
     return res.status(404).json({ message: "Esta sugestão não existe ou foi removida." });
   }
-  res.json(formatarConversa(sugestao, req.user));
+  const dados = await carregarDados();
+  res.json(formatarConversa(sugestao, req.user, dados));
 });
 
 // parentId opcional: com ele é uma resposta
-router.post("/suggestions/:id/comments", auth, (req, res) => {
+router.post("/suggestions/:id/comments", auth, async (req, res) => {
   if (req.user.role !== "user") {
     return res.status(403).json({ message: "A administração não comenta sugestões." });
   }
 
-  const sugestao = db.suggestions.find((s) => s.id === req.params.id);
+  const sugestao = await Suggestion.findOne({ id: req.params.id }).lean();
   if (!sugestao) {
     return res.status(404).json({ message: "Esta sugestão não existe ou foi removida." });
   }
@@ -38,7 +40,7 @@ router.post("/suggestions/:id/comments", auth, (req, res) => {
   }
 
   const parentId = req.body.parentId || null;
-  if (parentId && !db.comments.some((c) => c.id === parentId && c.suggestionId === sugestao.id)) {
+  if (parentId && !(await Comment.exists({ id: parentId, suggestionId: sugestao.id }))) {
     return res.status(404).json({ message: "O comentário a que estás a responder já não existe." });
   }
 
@@ -50,22 +52,24 @@ router.post("/suggestions/:id/comments", auth, (req, res) => {
     body: corpo,
     createdAt: new Date().toISOString()
   });
-  db.comments.push(comentario);
+  await Comment.create(comentario);
 
-  res.status(201).json({ commentId: comentario.id, ...formatarConversa(sugestao, req.user) });
+  const dados = await carregarDados();
+  res.status(201).json({ commentId: comentario.id, ...formatarConversa(sugestao, req.user, dados) });
 });
 
 // Apaga também as respostas descendentes
-router.delete("/comments/:id", auth, admin, (req, res) => {
-  const comentario = db.comments.find((c) => c.id === req.params.id);
+router.delete("/comments/:id", auth, admin, async (req, res) => {
+  const comentario = await Comment.findOne({ id: req.params.id }).lean();
   if (!comentario) {
     return res.status(404).json({ message: "Este comentário já não existe." });
   }
 
-  apagarComentarios([comentario.id]);
+  await apagarComentarios([comentario.id]);
 
-  const sugestao = db.suggestions.find((s) => s.id === comentario.suggestionId);
-  res.json(formatarConversa(sugestao, req.user));
+  const sugestao = await Suggestion.findOne({ id: comentario.suggestionId }).lean();
+  const dados = await carregarDados();
+  res.json(formatarConversa(sugestao, req.user, dados));
 });
 
 module.exports = router;

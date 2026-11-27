@@ -1,5 +1,6 @@
 const express = require("express");
-const { db, criarId } = require("../data/db");
+const { carregarDados, criarId } = require("../data/db");
+const { Suggestion, SuggestionVote } = require("../data/models");
 const { ESTADOS_SUGESTAO, criarSugestao, criarVotoSugestao } = require("../data/types");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
@@ -14,15 +15,15 @@ router.use(auth);
 const ORDENACOES = ["popular", "recent"];
 const ESTADOS = [...ESTADOS_SUGESTAO, "all"];
 
-const encontrarSugestao = (req, res) => {
-  const sugestao = db.suggestions.find((s) => s.id === req.params.id);
+const encontrarSugestao = async (req, res) => {
+  const sugestao = await Suggestion.findOne({ id: req.params.id }).lean();
   if (!sugestao) res.status(404).json({ message: "Esta sugestão não existe ou foi removida." });
   return sugestao;
 };
 
 /* ---------- LISTAR E VER ---------- */
 
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   const sort = req.query.sort || "popular";
   const status = req.query.status || "all";
 
@@ -31,9 +32,10 @@ router.get("/", (req, res) => {
   if (!ESTADOS.includes(status)) errors.status = "Estado inválido (open, applied ou all).";
   if (erroValidacao(res, errors)) return;
 
-  const sugestoes = db.suggestions
+  const dados = await carregarDados();
+  const sugestoes = dados.suggestions
     .filter((s) => status === "all" || s.status === status)
-    .map((s) => formatarSugestao(s, req.user));
+    .map((s) => formatarSugestao(s, req.user, dados));
 
   if (sort === "popular") {
     sugestoes.sort((a, b) => b.score - a.score || b.createdAt.localeCompare(a.createdAt));
@@ -44,15 +46,16 @@ router.get("/", (req, res) => {
   res.json(sugestoes);
 });
 
-router.get("/:id", (req, res) => {
-  const sugestao = encontrarSugestao(req, res);
+router.get("/:id", async (req, res) => {
+  const sugestao = await encontrarSugestao(req, res);
   if (!sugestao) return;
-  res.json(formatarSugestao(sugestao, req.user));
+  const dados = await carregarDados();
+  res.json(formatarSugestao(sugestao, req.user, dados));
 });
 
 /* ---------- UTILIZADOR ---------- */
 
-router.post("/", (req, res) => {
+router.post("/", async (req, res) => {
   if (req.user.role !== "user") {
     return res.status(403).json({ message: "A administração não publica sugestões." });
   }
@@ -67,18 +70,19 @@ router.post("/", (req, res) => {
     authorId: req.user.id,
     createdAt: new Date().toISOString()
   });
-  db.suggestions.push(sugestao);
+  await Suggestion.create(sugestao);
 
-  res.status(201).json(formatarSugestao(sugestao, req.user));
+  const estado = await carregarDados();
+  res.status(201).json(formatarSugestao(sugestao, req.user, estado));
 });
 
 // value: "up", "down" ou null (remove o voto)
-router.post("/:id/vote", (req, res) => {
+router.post("/:id/vote", async (req, res) => {
   if (req.user.role !== "user") {
     return res.status(403).json({ message: "A administração não vota em sugestões." });
   }
 
-  const sugestao = encontrarSugestao(req, res);
+  const sugestao = await encontrarSugestao(req, res);
   if (!sugestao) return;
   if (erroValidacao(res, validarVotoSugestao(req.body))) return;
 
@@ -86,22 +90,24 @@ router.post("/:id/vote", (req, res) => {
     return res.status(409).json({ message: "Esta sugestão já foi aplicada e não aceita votos." });
   }
 
-  db.suggestionVotes = db.suggestionVotes.filter(
-    (v) => !(v.suggestionId === sugestao.id && v.userId === req.user.id)
-  );
   if (req.body.value) {
-    db.suggestionVotes.push(
-      criarVotoSugestao({ userId: req.user.id, suggestionId: sugestao.id, value: req.body.value })
+    await SuggestionVote.updateOne(
+      { suggestionId: sugestao.id, userId: req.user.id },
+      { $set: criarVotoSugestao({ userId: req.user.id, suggestionId: sugestao.id, value: req.body.value }) },
+      { upsert: true }
     );
+  } else {
+    await SuggestionVote.deleteOne({ suggestionId: sugestao.id, userId: req.user.id });
   }
 
-  res.json(formatarSugestao(sugestao, req.user));
+  const dados = await carregarDados();
+  res.json(formatarSugestao(sugestao, req.user, dados));
 });
 
 /* ---------- ADMINISTRAÇÃO ---------- */
 
-router.post("/:id/apply", admin, (req, res) => {
-  const sugestao = encontrarSugestao(req, res);
+router.post("/:id/apply", admin, async (req, res) => {
+  const sugestao = await encontrarSugestao(req, res);
   if (!sugestao) return;
 
   if (sugestao.status === "applied") {
@@ -110,16 +116,21 @@ router.post("/:id/apply", admin, (req, res) => {
 
   sugestao.status = "applied";
   sugestao.appliedAt = new Date().toISOString();
+  await Suggestion.updateOne(
+    { id: sugestao.id },
+    { $set: { status: sugestao.status, appliedAt: sugestao.appliedAt } }
+  );
 
-  res.json(formatarSugestao(sugestao, req.user));
+  const dados = await carregarDados();
+  res.json(formatarSugestao(sugestao, req.user, dados));
 });
 
 // Apaga também os comentários (com as respostas) e os votos
-router.delete("/:id", admin, (req, res) => {
-  const sugestao = encontrarSugestao(req, res);
+router.delete("/:id", admin, async (req, res) => {
+  const sugestao = await encontrarSugestao(req, res);
   if (!sugestao) return;
 
-  apagarSugestao(sugestao.id);
+  await apagarSugestao(sugestao.id);
   res.status(204).end();
 });
 

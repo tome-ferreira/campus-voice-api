@@ -1,5 +1,6 @@
 const express = require("express");
-const { db } = require("../data/db");
+const { carregarDados } = require("../data/db");
+const { User } = require("../data/models");
 const auth = require("../middleware/auth");
 const { formatarUtilizadorAtual, formatarSugestao } = require("../utils/respostas");
 const { erroValidacao, validarPerfil, validarAlterarPassword } = require("../utils/validacao");
@@ -9,21 +10,26 @@ const router = express.Router();
 router.use(auth);
 
 // Só nome e apelido: o email não pode ser alterado
-router.patch("/", (req, res) => {
+router.patch("/", async (req, res) => {
   const { errors, dados } = validarPerfil(req.body);
   if (erroValidacao(res, errors)) return;
 
   req.user.firstName = dados.firstName;
   req.user.lastName = dados.lastName;
 
+  await User.updateOne(
+    { id: req.user.id },
+    { $set: { firstName: dados.firstName, lastName: dados.lastName } }
+  );
   res.json(formatarUtilizadorAtual(req.user));
 });
 
-router.get("/suggestions", (req, res) => {
-  const sugestoes = db.suggestions
+router.get("/suggestions", async (req, res) => {
+  const dados = await carregarDados();
+  const sugestoes = dados.suggestions
     .filter((s) => s.authorId === req.user.id)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((s) => formatarSugestao(s, req.user));
+    .map((s) => formatarSugestao(s, req.user, dados));
 
   res.json(sugestoes);
 });
