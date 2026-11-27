@@ -1,4 +1,3 @@
-const { db } = require("../data/db");
 const {
   tempoRelativo,
   formatarData,
@@ -58,8 +57,8 @@ const formatarUtilizadorParaAdmin = (user, admin) => {
 };
 
 // Autor de um registo (com as cascatas não devia faltar)
-const autor = (userId) => {
-  const user = db.users.find((u) => u.id === userId);
+const autor = (userId, dados) => {
+  const user = dados.users.find((u) => u.id === userId);
   if (!user) return { id: userId, name: "Utilizador removido", firstName: "Utilizador" };
   return { id: user.id, name: nomeCompleto(user), firstName: user.firstName };
 };
@@ -74,9 +73,9 @@ const textoApagarSugestao = (commentCount) => {
   return "Vão ser apagados também " + comentarios + "todos os votos desta sugestão. Esta ação não pode ser desfeita.";
 };
 
-const formatarSugestao = (sugestao, viewer) => {
-  const { score, userVote } = calcularVotos(sugestao.id, viewer.id);
-  const commentCount = contarComentarios(sugestao.id);
+const formatarSugestao = (sugestao, viewer, dados) => {
+  const { score, userVote } = calcularVotos(sugestao.id, viewer.id, dados);
+  const commentCount = contarComentarios(sugestao.id, dados);
   const aplicada = sugestao.status === "applied";
   const eUtilizador = viewer.role === "user";
   const eAdmin = viewer.role === "admin";
@@ -85,7 +84,7 @@ const formatarSugestao = (sugestao, viewer) => {
     id: sugestao.id,
     title: sugestao.title,
     body: sugestao.body,
-    author: autor(sugestao.authorId),
+    author: autor(sugestao.authorId, dados),
     status: sugestao.status,
     statusLabel: ESTADOS_SUGESTAO[sugestao.status],
     createdAt: sugestao.createdAt,
@@ -117,33 +116,35 @@ const textoApagarComentario = (respostas) => {
   return inicio + " a este comentário. Esta ação não pode ser desfeita.";
 };
 
-const formatarComentario = (comentario, replies, sugestao, viewer) => {
+const formatarComentario = (comentario, replies, sugestao, viewer, dados) => {
   const eAdmin = viewer.role === "admin";
   return {
     id: comentario.id,
     body: comentario.body,
-    author: autor(comentario.authorId),
+    author: autor(comentario.authorId, dados),
     createdAt: comentario.createdAt,
     createdAtLabel: tempoRelativo(comentario.createdAt),
     canReply: viewer.role === "user" && sugestao.status !== "applied",
     canDelete: eAdmin,
-    deleteConfirmText: eAdmin ? textoApagarComentario(contarRespostas(comentario.id)) : null,
+    deleteConfirmText: eAdmin ? textoApagarComentario(contarRespostas(comentario.id, dados)) : null,
     replies
   };
 };
 
 // Comentários de topo dos mais recentes para os mais antigos; respostas por ordem cronológica
-const montarArvore = (registos, parentId, sugestao, viewer) =>
+const montarArvore = (registos, parentId, sugestao, viewer, dados) =>
   registos
     .filter((c) => c.parentId === parentId)
     .sort((a, b) =>
       parentId ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt)
     )
-    .map((c) => formatarComentario(c, montarArvore(registos, c.id, sugestao, viewer), sugestao, viewer));
+    .map((c) =>
+      formatarComentario(c, montarArvore(registos, c.id, sugestao, viewer, dados), sugestao, viewer, dados)
+    );
 
 // Secção de comentários completa de uma sugestão
-const formatarConversa = (sugestao, viewer) => {
-  const registos = db.comments.filter((c) => c.suggestionId === sugestao.id);
+const formatarConversa = (sugestao, viewer, dados) => {
+  const registos = dados.comments.filter((c) => c.suggestionId === sugestao.id);
   const aplicada = sugestao.status === "applied";
   const eUtilizador = viewer.role === "user";
 
@@ -153,15 +154,15 @@ const formatarConversa = (sugestao, viewer) => {
     commentCountLabel: comentariosLabel(registos.length),
     canComment: eUtilizador && !aplicada,
     closedNotice: eUtilizador && aplicada ? "Esta sugestão foi aplicada e já não aceita comentários." : null,
-    comments: montarArvore(registos, null, sugestao, viewer)
+    comments: montarArvore(registos, null, sugestao, viewer, dados)
   };
 };
 
 /* ---------- VOTAÇÕES ---------- */
 
 // Voto secreto: só saem contagens agregadas e o voto do próprio utilizador
-const formatarVotacao = (votacao, viewer) => {
-  const votos = db.pollVotes.filter((v) => v.pollId === votacao.id);
+const formatarVotacao = (votacao, viewer, dados) => {
+  const votos = dados.pollVotes.filter((v) => v.pollId === votacao.id);
   const contagens = votacao.options.map((o) => votos.filter((v) => v.optionId === o.id).length);
   const percentagens = calcularPercentagens(contagens);
   const maximo = Math.max(0, ...contagens);
