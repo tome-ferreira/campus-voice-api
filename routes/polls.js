@@ -1,5 +1,6 @@
 const express = require("express");
-const { db, criarId } = require("../data/db");
+const { carregarDados, criarId } = require("../data/db");
+const { Poll, PollVote } = require("../data/models");
 const { criarVotacao, criarVotoVotacao } = require("../data/types");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
@@ -17,8 +18,8 @@ const ORDENACOES = ["closingSoon", "newest"];
 const visivel = (votacao, user) =>
   user.role === "admin" || new Date(votacao.openedAt).getTime() <= Date.now();
 
-const encontrarVotacao = (req, res) => {
-  const votacao = db.polls.find((p) => p.id === req.params.id);
+const encontrarVotacao = async (req, res) => {
+  const votacao = await Poll.findOne({ id: req.params.id }).lean();
   if (!votacao || !visivel(votacao, req.user)) {
     res.status(404).json({ message: "Esta votação não existe ou foi removida." });
     return null;
@@ -28,7 +29,7 @@ const encontrarVotacao = (req, res) => {
 
 /* ---------- LISTAR E VER ---------- */
 
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   const sort = req.query.sort || "closingSoon";
   if (!ORDENACOES.includes(sort)) {
     return res.status(400).json({
@@ -37,7 +38,10 @@ router.get("/", (req, res) => {
     });
   }
 
-  const votacoes = db.polls.filter((p) => visivel(p, req.user)).map((p) => formatarVotacao(p, req.user));
+  const dados = await carregarDados();
+  const votacoes = dados.polls
+    .filter((p) => visivel(p, req.user))
+    .map((p) => formatarVotacao(p, req.user, dados));
 
   if (sort === "closingSoon") {
     // abertas primeiro (a fechar mais cedo no topo), depois as fechadas mais recentes
@@ -54,21 +58,22 @@ router.get("/", (req, res) => {
   res.json(votacoes);
 });
 
-router.get("/:id", (req, res) => {
-  const votacao = encontrarVotacao(req, res);
+router.get("/:id", async (req, res) => {
+  const votacao = await encontrarVotacao(req, res);
   if (!votacao) return;
-  res.json(formatarVotacao(votacao, req.user));
+  const dados = await carregarDados();
+  res.json(formatarVotacao(votacao, req.user, dados));
 });
 
 /* ---------- UTILIZADOR ---------- */
 
 // Guarda ou altera o voto. Nunca se devolve quem votou em quê.
-router.post("/:id/vote", (req, res) => {
+router.post("/:id/vote", async (req, res) => {
   if (req.user.role !== "user") {
     return res.status(403).json({ message: "A administração não vota." });
   }
 
-  const votacao = encontrarVotacao(req, res);
+  const votacao = await encontrarVotacao(req, res);
   if (!votacao) return;
 
   if (votacaoFechada(votacao)) {
@@ -83,15 +88,19 @@ router.post("/:id/vote", (req, res) => {
     });
   }
 
-  db.pollVotes = db.pollVotes.filter((v) => !(v.pollId === votacao.id && v.userId === req.user.id));
-  db.pollVotes.push(criarVotoVotacao({ userId: req.user.id, pollId: votacao.id, optionId }));
+  await PollVote.updateOne(
+    { pollId: votacao.id, userId: req.user.id },
+    { $set: criarVotoVotacao({ userId: req.user.id, pollId: votacao.id, optionId }) },
+    { upsert: true }
+  );
 
-  res.json(formatarVotacao(votacao, req.user));
+  const dados = await carregarDados();
+  res.json(formatarVotacao(votacao, req.user, dados));
 });
 
 /* ---------- ADMINISTRAÇÃO ---------- */
 
-router.post("/", admin, (req, res) => {
+router.post("/", admin, async (req, res) => {
   const { errors, dados } = validarVotacao(req.body);
   if (erroValidacao(res, errors)) return;
 
@@ -104,14 +113,15 @@ router.post("/", admin, (req, res) => {
     closesAt: dados.closesAt,
     options: dados.options.map((label, i) => ({ id: id + "o" + (i + 1), label }))
   });
-  db.polls.push(votacao);
+  await Poll.create(votacao);
 
-  res.status(201).json(formatarVotacao(votacao, req.user));
+  const estado = await carregarDados();
+  res.status(201).json(formatarVotacao(votacao, req.user, estado));
 });
 
 // Fechar mais cedo: closesAt passa a ser agora
-router.post("/:id/close", admin, (req, res) => {
-  const votacao = encontrarVotacao(req, res);
+router.post("/:id/close", admin, async (req, res) => {
+  const votacao = await encontrarVotacao(req, res);
   if (!votacao) return;
 
   if (votacaoFechada(votacao)) {
@@ -121,13 +131,18 @@ router.post("/:id/close", admin, (req, res) => {
   const agora = new Date().toISOString();
   votacao.closesAt = agora;
   if (votacao.openedAt > agora) votacao.openedAt = agora;
+  await Poll.updateOne(
+    { id: votacao.id },
+    { $set: { closesAt: votacao.closesAt, openedAt: votacao.openedAt } }
+  );
 
-  res.json(formatarVotacao(votacao, req.user));
+  const dados = await carregarDados();
+  res.json(formatarVotacao(votacao, req.user, dados));
 });
 
 // Reabrir exige uma nova data de fecho no futuro
-router.post("/:id/reopen", admin, (req, res) => {
-  const votacao = encontrarVotacao(req, res);
+router.post("/:id/reopen", admin, async (req, res) => {
+  const votacao = await encontrarVotacao(req, res);
   if (!votacao) return;
 
   if (!votacaoFechada(votacao)) {
@@ -136,8 +151,10 @@ router.post("/:id/reopen", admin, (req, res) => {
   if (erroValidacao(res, validarReabertura(req.body))) return;
 
   votacao.closesAt = new Date(req.body.closesAt).toISOString();
+  await Poll.updateOne({ id: votacao.id }, { $set: { closesAt: votacao.closesAt } });
 
-  res.json(formatarVotacao(votacao, req.user));
+  const dados = await carregarDados();
+  res.json(formatarVotacao(votacao, req.user, dados));
 });
 
 module.exports = router;

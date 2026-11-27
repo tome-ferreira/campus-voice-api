@@ -1,6 +1,6 @@
 /* ---------- MODELOS DE DADOS ---------- */
 
-// Forma de cada registo guardado em db.js. Tanto o seed como as rotas criam os registos
+// Forma de cada registo guardado através de models.js. Tanto o seed como as rotas criam registos
 // só através destas funções, para que todos tenham sempre os mesmos campos.
 
 const PAPEIS = ["user", "admin"];

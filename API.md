@@ -10,9 +10,10 @@ cp .env.example .env     # PORT=3001, CORS_ORIGIN=http://localhost:3000
 npm start                # ou: npm run dev (reinicia ao gravar, node --watch)
 ```
 
-A API fica em `http://localhost:3001`. Os dados vivem **em memória**: são semeados a partir dos mocks da app ao arrancar e voltam ao início sempre que a API reinicia (ou com `POST /dev/reset`).
+A API fica em `http://localhost:3001`. Utilizar o MongoDB através do Mongoose. Copia `.env.example` para `.env` e configura `MONGODB_URI` com a ligação à tua base de dados (por exemplo, `mongodb://127.0.0.1:27017/campus-voice` para MongoDB local). No primeiro arranque, os dados de exemplo são inseridos se a coleção `users` estiver vazia. Os dados permanecem após reiniciar a API; `POST /dev/reset` apaga os dados das coleções da API e volta a inserir o seed (apenas fora de `NODE_ENV=production`).
 
-Testes: com a API a correr, `npm test` (corre a coleção Postman com Newman).
+Testes: com o MongoDB e a API a correr, `npm test` (corre a coleção Postman com Newman). 
+
 
 ## Utilizadores de exemplo
 
@@ -29,7 +30,7 @@ Os restantes utilizadores do seed (`u2`…`u15`, `helena.brito@ipvc.pt`, admin) 
 
 1. `POST /auth/login` devolve `{ token, user }`.
 2. As rotas protegidas recebem `Authorization: Bearer <token>`.
-3. O token é um UUID guardado num objeto de sessões em memória (`token → id do utilizador`). Não expira; deixa de valer com `POST /auth/logout`, quando o utilizador é apagado ou quando a API reinicia.
+3. O token é um UUID guardado na coleção `sessions` do MongoDB (`token → id do utilizador`). Não expira; deixa de valer com `POST /auth/logout`, quando o utilizador é apagado ou quando os dados são repostos em `/dev/reset`.
 
 Níveis de acesso usados abaixo: **nenhuma**, **utilizador** (qualquer sessão válida), **admin** (sessão com `role: "admin"`).
 

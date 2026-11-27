@@ -1,6 +1,6 @@
 const express = require("express");
 const crypto = require("crypto");
-const { db } = require("../data/db");
+const { User, Session } = require("../data/models");
 const auth = require("../middleware/auth");
 const { formatarUtilizadorAtual } = require("../utils/respostas");
 const {
@@ -17,25 +17,25 @@ const NAO_DISPONIVEL = { message: "Funcionalidade ainda não disponível" };
 
 /* ---------- LOGIN / LOGOUT ---------- */
 
-// TODO: autenticação mínima de propósito (passwords em texto simples e sessões em memória)
-router.post("/login", (req, res) => {
+// TODO: autenticação mínima de propósito
+router.post("/login", async (req, res) => {
   const { errors, email } = validarLogin(req.body);
   if (erroValidacao(res, errors)) return;
 
-  const user = db.users.find((u) => u.email === email);
+  const user = await User.findOne({ email }).lean();
 
   if (!user || !user.password || user.password !== req.body.password) {
     return res.status(401).json({ message: "Email ou password incorretos." });
   }
 
   const token = crypto.randomUUID();
-  db.sessions[token] = user.id;
+  await Session.create({ token, userId: user.id });
 
   res.json({ token, user: formatarUtilizadorAtual(user) });
 });
 
-router.post("/logout", auth, (req, res) => {
-  delete db.sessions[req.token];
+router.post("/logout", auth, async (req, res) => {
+  await Session.deleteOne({ token: req.token });
   res.status(204).end();
 });
 

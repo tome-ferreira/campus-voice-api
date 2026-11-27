@@ -1,11 +1,11 @@
-const { db } = require("../data/db");
+const { User, Session } = require("../data/models");
 
 // Lê "Authorization: Bearer <token>" e carrega o utilizador em req.user
-const auth = (req, res, next) => {
+const auth = async (req, res, next) => {
   const cabecalho = req.headers.authorization || "";
   const token = cabecalho.startsWith("Bearer ") ? cabecalho.slice(7) : null;
-  const userId = token ? db.sessions[token] : null;
-  const user = userId ? db.users.find((u) => u.id === userId) : null;
+  const sessao = token ? await Session.findOne({ token }).lean() : null;
+  const user = sessao ? await User.findOne({ id: sessao.userId }).lean() : null;
 
   if (!user) {
     return res.status(401).json({ message: "Sessão inválida ou expirada. Inicia sessão novamente." });

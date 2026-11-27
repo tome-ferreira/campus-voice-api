@@ -1,0 +1,81 @@
+const mongoose = require("mongoose");
+
+const userSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  firstName: { type: String, required: true },
+  lastName: { type: String, required: true },
+  email: { type: String, required: true, unique: true },
+  password: { type: String, default: null },
+  role: { type: String, enum: ["user", "admin"], default: "user" },
+  isProtected: { type: Boolean, default: false }
+}, { versionKey: false, collection: "users" });
+
+const suggestionSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  title: { type: String, required: true },
+  body: { type: String, required: true },
+  authorId: { type: String, required: true },
+  createdAt: { type: String, required: true },
+  status: { type: String, enum: ["open", "applied"], default: "open" },
+  appliedAt: { type: String, default: null }
+}, { versionKey: false, collection: "suggestions" });
+
+const commentSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  suggestionId: { type: String, required: true },
+  parentId: { type: String, default: null },
+  authorId: { type: String, required: true },
+  body: { type: String, required: true },
+  createdAt: { type: String, required: true }
+}, { versionKey: false, collection: "comments" });
+
+const pollOptionSchema = new mongoose.Schema({
+  id: { type: String, required: true },
+  label: { type: String, required: true }
+}, { _id: false });
+
+const pollSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  title: { type: String, required: true },
+  description: { type: String, required: true },
+  openedAt: { type: String, required: true },
+  closesAt: { type: String, required: true },
+  options: { type: [pollOptionSchema], default: [] }
+}, { versionKey: false, collection: "polls" });
+
+const suggestionVoteSchema = new mongoose.Schema({
+  userId: { type: String, required: true },
+  suggestionId: { type: String, required: true },
+  value: { type: String, enum: ["up", "down"], required: true }
+}, { versionKey: false, collection: "suggestionVotes" });
+
+suggestionVoteSchema.index(
+  { userId: 1, suggestionId: 1 },
+  { unique: true }
+);
+
+const pollVoteSchema = new mongoose.Schema({
+  userId: { type: String, required: true },
+  pollId: { type: String, required: true },
+  optionId: { type: String, required: true }
+}, { versionKey: false, collection: "pollVotes" });
+
+pollVoteSchema.index(
+  { userId: 1, pollId: 1 },
+  { unique: true }
+);
+
+const sessionSchema = new mongoose.Schema({
+  token: { type: String, required: true, unique: true },
+  userId: { type: String, required: true }
+}, { versionKey: false, collection: "sessions" });
+
+module.exports = {
+  User: mongoose.model("User", userSchema),
+  Suggestion: mongoose.model("Suggestion", suggestionSchema),
+  Comment: mongoose.model("Comment", commentSchema),
+  Poll: mongoose.model("Poll", pollSchema),
+  SuggestionVote: mongoose.model("SuggestionVote", suggestionVoteSchema),
+  PollVote: mongoose.model("PollVote", pollVoteSchema),
+  Session: mongoose.model("Session", sessionSchema)
+};

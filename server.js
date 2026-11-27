@@ -2,7 +2,8 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
-const { reset } = require("./data/db");
+//const { reset } = require("./data/db");
+const { reiniciarDados, semearSeVazio, ligarMongoDB } = require("./data/db");
 
 const authRoutes = require("./routes/auth");
 const meRoutes = require("./routes/me");
@@ -27,6 +28,10 @@ app.use((req, res, next) => {
 
 /* ---------- ROTAS ---------- */
 
+app.get("/", (req, res) => {
+  res.json({ message: "API do CampusVoice está a funcionar." });
+});
+
 app.use("/auth", authRoutes);
 app.use("/me", meRoutes);
 app.use("/suggestions", suggestionsRoutes);
@@ -36,8 +41,8 @@ app.use("/users", usersRoutes);
 
 // Só para testes (Postman/Newman): volta aos dados do seed
 if (process.env.NODE_ENV !== "production") {
-  app.post("/dev/reset", (req, res) => {
-    reset();
+  app.post("/dev/reset", async (req, res) => {
+    await reiniciarDados();
     res.status(204).end();
   });
 }
@@ -56,8 +61,21 @@ app.use((erro, req, res, next) => {
   res.status(500).json({ message: "Ocorreu um erro inesperado. Tenta novamente." });
 });
 
+
 /* ---------- ARRANQUE ---------- */
 
-app.listen(PORT, () => {
-  console.log(`API do CampusVoice a funcionar em http://localhost:${PORT}`);
-});
+const iniciarServidor = async () => {
+  try {
+    await ligarMongoDB();
+    await semearSeVazio();
+
+    app.listen(PORT, () => {
+      console.log(`API do CampusVoice a funcionar em http://localhost:${PORT}`);
+    });
+  } catch (erro) {
+    console.error("Erro ao ligar ao MongoDB:", erro.message);
+    process.exit(1);
+  }
+};
+
+iniciarServidor();
