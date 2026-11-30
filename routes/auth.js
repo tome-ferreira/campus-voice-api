@@ -1,5 +1,6 @@
 const express = require("express");
 const crypto = require("crypto");
+const bcrypt = require("bcrypt");
 const { User, Session } = require("../data/models");
 const auth = require("../middleware/auth");
 const { formatarUtilizadorAtual } = require("../utils/respostas");
@@ -17,17 +18,26 @@ const NAO_DISPONIVEL = { message: "Funcionalidade ainda não disponível" };
 
 /* ---------- LOGIN / LOGOUT ---------- */
 
-// TODO: autenticação mínima de propósito
 router.post("/login", async (req, res) => {
   const { errors, email } = validarLogin(req.body);
-  if (erroValidacao(res, errors)) return;
+  
+  if (erroValidacao(res, errors)){
+    return;
+  }
 
-  const user = await User.findOne({ email }).lean();
+  const user = await User.findOne({ email: email });
 
-  if (!user || !user.password || user.password !== req.body.password) {
+  if (!user){
     return res.status(401).json({ message: "Email ou password incorretos." });
   }
 
+  const passwordDesencriptar = await bcrypt.compare(req.body.password, user.password);
+
+  if (!passwordDesencriptar) {
+    return res.status(401).json({ message: "Email ou password incorretos." });
+  }
+
+  // Cria sessão
   const token = crypto.randomUUID();
   await Session.create({ token, userId: user.id });
 
