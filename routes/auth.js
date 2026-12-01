@@ -1,6 +1,7 @@
 const express = require("express");
 const crypto = require("crypto");
 const bcrypt = require("bcrypt");
+const rateLimit = require("express-rate-limit");
 const { User, Session } = require("../data/models");
 const auth = require("../middleware/auth");
 const { formatarUtilizadorAtual } = require("../utils/respostas");
@@ -18,7 +19,14 @@ const NAO_DISPONIVEL = { message: "Funcionalidade ainda não disponível" };
 
 /* ---------- LOGIN / LOGOUT ---------- */
 
-router.post("/login", async (req, res) => {
+const rateLimitLogin = rateLimit({
+  windowMs: 60 * 1000, 
+  limit: 5,            
+  skipSuccessfulRequests: true, 
+  message: { message: "Demasiadas tentativas. Tenta novamente daqui a um minuto." },
+});
+
+router.post("/login", rateLimitLogin, async (req, res) => {
   const { errors, email } = validarLogin(req.body);
   
   if (erroValidacao(res, errors)){
