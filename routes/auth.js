@@ -71,6 +71,7 @@ router.post("/register", async (req, res) => {
   const passwordEncriptada = await bcrypt.hash(req.body.password, 10);
 
   await User.create({
+    id: crypto.randomUUID(),
     firstName: req.body.firstName.trim(),
     lastName: req.body.lastName.trim(),
     name: req.body.firstName.trim() + " " + req.body.lastName.trim(),
