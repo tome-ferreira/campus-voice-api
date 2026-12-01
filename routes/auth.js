@@ -53,12 +53,35 @@ router.get("/me", auth, (req, res) => {
   res.json(formatarUtilizadorAtual(req.user));
 });
 
-/* ---------- AINDA NÃO IMPLEMENTADO (501) ---------- */
+/* ---------- REGISTO / CONFIRMAÇÃO ---------- */
 
-// TODO: criar a conta por confirmar e enviar o código por email
-router.post("/register", (req, res) => {
-  if (erroValidacao(res, validarRegisto(req.body))) return;
-  res.status(501).json(NAO_DISPONIVEL);
+router.post("/register", async (req, res) => {
+
+  if (erroValidacao(res, validarRegisto(req.body))){
+    return;
+  }
+
+  const email = req.body.email.trim().toLowerCase();
+  const emailExiste = await User.findOne({ email: email });
+
+  if (emailExiste) {
+    return res.status(409).json({ message: "Já existe uma conta com este email." });
+  }
+
+  const passwordEncriptada = await bcrypt.hash(req.body.password, 10);
+
+  await User.create({
+    firstName: req.body.firstName.trim(),
+    lastName: req.body.lastName.trim(),
+    name: req.body.firstName.trim() + " " + req.body.lastName.trim(),
+    email: email,
+    password: passwordEncriptada,
+    role: "user",
+    roleLabel: "Utilizador",
+    isProtected: false,
+  });
+
+  res.status(201).json({ message: "Conta criada. Verifica o teu email para confirmares a conta." });
 });
 
 // TODO: validar o código enviado por email e ativar a conta
