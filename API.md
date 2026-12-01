@@ -60,6 +60,7 @@ Nos arrays, os erros de cada elemento usam a chave `campo.<índice>` (ex.: `opti
 | `403` | Sem permissão (não é admin, admin a participar, conta protegida/própria) |
 | `404` | Recurso ou rota inexistente |
 | `409` | Conflito de estado (sugestão aplicada, votação fechada/aberta) |
+| `429` | Demasiadas tentativas de login (5 falhas por minuto) |
 | `501` | Funcionalidade ainda não disponível |
 
 ## Objetos devolvidos
@@ -147,7 +148,7 @@ Comentários de topo do mais recente para o mais antigo e respostas por ordem cr
 | POST | `/auth/resend-code` | nenhuma | `{ email }` | `501` |
 | POST | `/auth/forgot-password` | nenhuma | `{ email }` | `501` |
 
-- Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos.".
+- Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos.", `429` após 5 falhas no mesmo minuto.
 - Os endpoints `501` **validam primeiro o body** (`400` com `errors`, ex.: email tem de ser `@ipvc.pt`, password ≥ 8 caracteres, passwords iguais, código de 6 dígitos) e depois respondem `501 { "message": "Funcionalidade ainda não disponível" }`.
 
 ### Perfil (`/me`)
