@@ -14,15 +14,29 @@ const VALORES_VOTO = ["up", "down"];
  * @property {string} lastName
  * @property {string} email
  * @property {string|null} password   só as contas que fazem login têm password
+ * @property {boolean} emailVerified
+ * @property {string|null} verificationCode
  * @property {"user"|"admin"} role
  * @property {boolean} isProtected     conta que não pode ser alterada nem apagada
  */
-const criarUtilizador = ({ id, firstName, lastName, email, password = null, role = "user", isProtected = false }) => ({
+const criarUtilizador = ({
+  id,
+  firstName,
+  lastName,
+  email,
+  password = null,
+  emailVerified = false,
+  verificationCode = null,
+  role = "user",
+  isProtected = false
+}) => ({
   id,
   firstName,
   lastName,
   email,
   password,
+  emailVerified,
+  verificationCode,
   role,
   isProtected
 });

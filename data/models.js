@@ -6,6 +6,8 @@ const userSchema = new mongoose.Schema({
   lastName: { type: String, required: true },
   email: { type: String, required: true, unique: true },
   password: { type: String, default: null },
+  emailVerified: { type: Boolean, default: false },
+  verificationCode: { type: String, default: null },
   role: { type: String, enum: ["user", "admin"], default: "user" },
   isProtected: { type: Boolean, default: false }
 }, { versionKey: false, collection: "users" });
