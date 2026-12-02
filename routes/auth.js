@@ -149,9 +149,15 @@ router.post("/resend-code", rateLimitReenvio, async (req, res) => {
 
   const user = await User.findOne({ email: email, emailVerified: false });
 
+  if (user.emailVerified) {
+    return res.status(404).json({
+      message: "Este email já foi confirmado."
+    });
+  }
+
   if (!user) {
     return res.status(404).json({
-      message: "Utilizador não encontrado ou email já confirmado."
+      message: "Utilizador não encontrado"
     });
   }
 
