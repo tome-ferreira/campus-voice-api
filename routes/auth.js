@@ -26,13 +26,13 @@ const rateLimitLogin = rateLimit({
   message: { message: "Demasiadas tentativas. Tenta novamente daqui a 1 minuto." },
 });
 
-const rateLimitiEmailConfirmacao = rateLimit({
+const rateLimitConfirmEmail = rateLimit({
   windowMs: 15 * 60 * 1000, // 5 min
   limit: 2,                
   message: { message: "Demasiadas tentativas. Tenta novamente daqui a 5 minutos." },
 });
 
-const rateLimitReenvio = rateLimit({
+const rateLimitResendCode = rateLimit({
   windowMs: 5 * 60 * 1000, // 5 min
   limit: 2,                 
   message: { message: "Demasiados pedidos. Tenta novamente daqui a 5 minutos." },
@@ -120,7 +120,7 @@ router.post("/register", async (req, res) => {
   res.status(201).json({ message: "Conta criada. Verifica o teu email para confirmares a conta." });
 });
 
-router.post("/confirm-email", rateLimitiEmailConfirmacao, async (req, res) => {
+router.post("/confirm-email", rateLimitConfirmEmail, async (req, res) => {
   if (erroValidacao(res, validarCodigo(req.body))) return;
 
   const code = String(req.body.code).trim();
@@ -138,27 +138,26 @@ router.post("/confirm-email", rateLimitiEmailConfirmacao, async (req, res) => {
   }
 
   user.emailVerified = true;
-  user.verificationCode = null;
   await user.save();
 
   res.json({ message: "Email confirmado. Já podes iniciar sessão." });
 });
 
-router.post("/resend-code", rateLimitReenvio, async (req, res) => {
+router.post("/resend-code", rateLimitResendCode, async (req, res) => {
   const email = String(req.body.email).trim().toLowerCase();
-
+  console.log("Email", email);
   const user = await User.findOne({ email: email, emailVerified: false });
-
-  if (user.emailVerified) {
-    return res.status(404).json({
-      message: "Este email já foi confirmado."
-    });
-  }
 
   if (!user) {
     return res.status(404).json({
       message: "Utilizador não encontrado"
     });
+  }
+
+  if (user.emailVerified) {
+    return res.status(404).json({
+      message: "Este email já foi confirmado."
+    }); 
   }
 
   const codigo = crypto.randomInt(100000, 1000000).toString();
