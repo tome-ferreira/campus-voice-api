@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const rateLimit = require("express-rate-limit");
 const { User, Session } = require("../data/models");
+const { criarUtilizador } = require("../data/types");
 const auth = require("../middleware/auth");
 const { formatarUtilizadorAtual } = require("../utils/respostas");
 const {
@@ -77,18 +78,17 @@ router.post("/register", async (req, res) => {
   }
 
   const passwordEncriptada = await bcrypt.hash(req.body.password, 10);
+  const verificationCode = crypto.randomInt(100000, 1000000).toString();
 
-  await User.create({
+  await User.create(criarUtilizador({
     id: crypto.randomUUID(),
     firstName: req.body.firstName.trim(),
     lastName: req.body.lastName.trim(),
-    name: req.body.firstName.trim() + " " + req.body.lastName.trim(),
     email: email,
     password: passwordEncriptada,
-    role: "user",
-    roleLabel: "Utilizador",
-    isProtected: false,
-  });
+    emailVerified: false,
+    verificationCode: verificationCode
+  }));
 
   res.status(201).json({ message: "Conta criada. Verifica o teu email para confirmares a conta." });
 });
