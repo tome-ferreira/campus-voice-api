@@ -60,7 +60,7 @@ router.post("/login", rateLimitLogin, async (req, res) => {
   }
 
   if (user.emailVerified !== true) {
-    return res.status(401).json({ message: "Conta não confirmada. Tens de confirmar o teu email." });
+    return res.status(401).json({ message: "Conta não confirmada, tens de confirmar o teu email." });
   }
 
   // Cria sessão
