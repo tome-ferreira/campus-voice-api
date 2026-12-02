@@ -145,7 +145,7 @@ router.post("/confirm-email", rateLimitiEmailConfirmacao, async (req, res) => {
 });
 
 router.post("/resend-code", rateLimitReenvio, async (req, res) => {
-  const email = String(req.body.email || "").trim().toLowerCase();
+  const email = String(req.body.email).trim().toLowerCase();
 
   const user = await User.findOne({ email: email, emailVerified: false });
 
