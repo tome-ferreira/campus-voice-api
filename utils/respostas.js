@@ -30,7 +30,8 @@ const formatarUtilizador = (user) => ({
   email: user.email,
   role: user.role,
   roleLabel: PAPEIS[user.role],
-  isProtected: user.isProtected
+  isProtected: user.isProtected,
+  emailVerified: user.emailVerified,
 });
 
 const formatarUtilizadorAtual = (user) => ({
