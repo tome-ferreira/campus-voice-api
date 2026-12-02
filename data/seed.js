@@ -26,7 +26,7 @@ const idsUtilizadores = (de, ate) => {
 };
 
 const utilizador = (id, firstName, lastName, email, extra = {}) =>
-  criarUtilizador({ id, firstName, lastName, email, ...extra });
+  criarUtilizador({ id, firstName, lastName, email, emailVerified: true, ...extra });
 
 // TODO: passwords em texto simples, de propósito nesta fase. Só estas duas contas conseguem fazer login.
 const criarUsers = () => [
