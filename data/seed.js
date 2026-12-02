@@ -1,3 +1,4 @@
+const bcrypt = require("bcrypt");
 const {
   criarUtilizador,
   criarSugestao,
@@ -13,6 +14,8 @@ const MINUTO = 60 * 1000;
 const HORA = 60 * MINUTO;
 const DIA = 24 * HORA;
 
+const DEFAULT_PASSWORD = bcrypt.hashSync("password", 10);
+
 const minutosAtras = (n) => new Date(Date.now() - n * MINUTO).toISOString();
 const horasAtras = (n) => new Date(Date.now() - n * HORA).toISOString();
 const diasAtras = (n) => new Date(Date.now() - n * DIA).toISOString();
@@ -26,17 +29,17 @@ const idsUtilizadores = (de, ate) => {
 };
 
 const utilizador = (id, firstName, lastName, email, extra = {}) =>
-  criarUtilizador({ id, firstName, lastName, email, emailVerified: true, ...extra });
+  criarUtilizador({ id, firstName, lastName, email, emailVerified: true, password: DEFAULT_PASSWORD, ...extra });
 
-// TODO: passwords em texto simples, de propósito nesta fase. Só estas duas contas conseguem fazer login.
+// Passwords em texto no seed; convertidas para bcrypt antes de serem guardadas. A password padrão é "password".
 const criarUsers = () => [
   utilizador("a1", "Administração", "ESTG", "admin@ipvc.pt", {
-    password: "password123",
+    password: bcrypt.hashSync("password123", 10),
     role: "admin",
     isProtected: true
   }),
   utilizador("a2", "Helena", "Brito", "helena.brito@ipvc.pt", { role: "admin" }),
-  utilizador("u1", "Ana", "Silva", "ana.silva@ipvc.pt", { password: "password123" }),
+  utilizador("u1", "Ana", "Silva", "ana.silva@ipvc.pt", { password: bcrypt.hashSync("password123", 10) }),
   utilizador("u2", "Rita", "Costa", "rita.costa@ipvc.pt"),
   utilizador("u3", "João", "Pereira", "joao.pereira@ipvc.pt"),
   utilizador("u4", "Pedro", "Martins", "pedro.martins@ipvc.pt"),
