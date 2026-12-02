@@ -50,19 +50,17 @@ router.post("/login", rateLimitLogin, async (req, res) => {
   const user = await User.findOne({ email: email });
 
   if (!user){
-    return res.status(401).json({ message: "Email ou password incorretos." });
+    return res.status(401).json({ message: "Não existe nenhum utilizador com este email." });
   }
 
   const passwordDesencriptar = await bcrypt.compare(req.body.password, user.password);
 
   if (!passwordDesencriptar) {
-    return res.status(401).json({ message: "Email ou password incorretos." });
+    return res.status(401).json({ message: "Password incorreta." });
   }
 
   if (user.emailVerified !== true) {
-    return res.status(403).json({
-      message: "Conta não confirmada. Tens de confirmar o teu email."
-    });
+    return res.status(401).json({ message: "Conta não confirmada. Tens de confirmar o teu email." });
   }
 
   // Cria sessão
