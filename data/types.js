@@ -7,12 +7,24 @@ const PAPEIS = ["user", "admin"];
 const ESTADOS_SUGESTAO = ["open", "applied"];
 const VALORES_VOTO = ["up", "down"];
 
-const criarUtilizador = ({ id, firstName, lastName, email, password = null, role = "user", isProtected = false }) => ({
+const criarUtilizador = ({
+  id,
+  firstName,
+  lastName,
+  email,
+  password = null,
+  emailVerified = false,
+  verificationCode = null,
+  role = "user",
+  isProtected = false
+}) => ({
   id,
   firstName,
   lastName,
   email,
   password,
+  emailVerified,
+  verificationCode,
   role,
   isProtected
 });
