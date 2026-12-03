@@ -7,7 +7,7 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   password: { type: String, default: null },
   emailVerified: { type: Boolean, default: false },
-  verificationCode: { type: String, default: null },
+  verificationCode: { type: String, default: null, select: false },
   role: { type: String, enum: ["user", "admin"], default: "user" },
   isProtected: { type: Boolean, default: false }
 }, { versionKey: false, collection: "users" });

@@ -60,6 +60,7 @@ Nos arrays, os erros de cada elemento usam a chave `campo.<índice>` (ex.: `opti
 | `403` | Sem permissão (não é admin, admin a participar, conta protegida/própria) |
 | `404` | Recurso ou rota inexistente |
 | `409` | Conflito de estado (sugestão aplicada, votação fechada/aberta) |
+| `429` | Demasiadas tentativas de login (5 falhas por minuto) |
 | `501` | Funcionalidade ainda não disponível |
 
 ## Objetos devolvidos
@@ -74,7 +75,7 @@ Os valores crus vêm ao lado dos formatados (`createdAt` + `createdAtLabel`) e c
   "isProtected": false, "greeting": "Olá Ana"
 }
 ```
-Na lista de administração (`GET /users`) vem sem `greeting` e com `isCurrentUser`, `canChangeRole`, `canDelete` e `lockReason` (`"Conta protegida"`, `"Não podes alterar a tua própria conta"` ou `null`).
+Na lista de administração (`GET /users`) vem sem `greeting` e com `isCurrentUser`, `emailVerified`, `canChangeRole`, `canDelete` e `lockReason` (`"Conta protegida"`, `"Não podes alterar a tua própria conta"` ou `null`). O `verificationCode` nunca é devolvido pela API.
 
 ### Sugestão
 ```json
@@ -147,7 +148,7 @@ Comentários de topo do mais recente para o mais antigo e respostas por ordem cr
 | POST | `/auth/resend-code` | nenhuma | `{ email }` | `501` |
 | POST | `/auth/forgot-password` | nenhuma | `{ email }` | `501` |
 
-- Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos.".
+- Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos.", `429` após 5 falhas no mesmo minuto.
 - Os endpoints `501` **validam primeiro o body** (`400` com `errors`, ex.: email tem de ser `@ipvc.pt`, password ≥ 8 caracteres, passwords iguais, código de 6 dígitos) e depois respondem `501 { "message": "Funcionalidade ainda não disponível" }`.
 
 ### Perfil (`/me`)
@@ -216,6 +217,7 @@ Exemplo — `POST /polls/p1/reopen` com `{ "closesAt": "2020-01-01T10:00:00Z" }`
 | DELETE | `/users/:id` | admin | – | `204` |
 
 - `search` procura no nome e no email sem distinguir maiúsculas nem acentos (`joao` encontra "João").
+- `emailVerified` indica se a conta já confirmou o email. O `verificationCode` e os restantes campos internos de confirmação nunca são devolvidos.
 - Erros: `400` (role inválido), `401`, `403` (não é admin; conta protegida; a própria conta), `404`.
 
 ### Testes
