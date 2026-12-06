@@ -4524,7 +4524,7 @@
           ]
         },
         {
-          "name": "501 Recuperar password",
+          "name": "Pedir código de recuperação",
           "request": {
             "method": "POST",
             "header": [
@@ -4562,9 +4562,103 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 501\", () => pm.response.to.have.status(501));",
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "pm.test(\"Mensagem 501\", () => pm.expect(json.message).to.eql(\"Funcionalidade ainda não disponível\"));"
+                  "pm.test(\"Resposta não revela se a conta existe\", () => pm.expect(json.message).to.eql(\"Se existir uma conta associada a este email, receberá um código para recuperar a password.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validar código de recuperação inválido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-reset-code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-reset-code"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana.silva@ipvc.pt\",\n  \"code\": \"000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Código inválido\", () => pm.expect(json.errors.code).to.eql(\"Código inválido ou expirado.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Redefinir password com código inválido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana.silva@ipvc.pt\",\n  \"code\": \"000000\",\n  \"newPassword\": \"novapassword123\",\n  \"confirmNewPassword\": \"novapassword123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Código inválido\", () => pm.expect(json.errors.code).to.eql(\"Código inválido ou expirado.\"));"
                 ]
               }
             }

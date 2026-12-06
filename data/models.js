@@ -8,6 +8,8 @@ const userSchema = new mongoose.Schema({
   password: { type: String, default: null },
   emailVerified: { type: Boolean, default: false },
   verificationCode: { type: String, default: null, select: false },
+  passwordResetCode: { type: String, default: null, select: false },
+  passwordResetExpiresAt: { type: Date, default: null, select: false },
   role: { type: String, enum: ["user", "admin"], default: "user" },
   isProtected: { type: Boolean, default: false }
 }, { versionKey: false, collection: "users" });

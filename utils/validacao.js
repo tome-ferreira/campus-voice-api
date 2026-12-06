@@ -74,8 +74,25 @@ const validarCodigo = (body) => {
 
 const validarRecuperacao = (body) => {
   const errors = {};
-  validarEmailIpvc(body.email, errors);
-  return errors;
+  const email = validarEmailIpvc(body.email, errors);
+  return { errors, email };
+};
+
+const validarCodigoRecuperacao = (body) => {
+  const errors = {};
+  const email = validarEmailIpvc(body.email, errors);
+  if (!/^\d{6}$/.test(texto(body.code))) errors.code = "Insere o código de 6 dígitos.";
+  return { errors, email };
+};
+
+const validarRedefinirPassword = (body) => {
+  const errors = {};
+  const email = validarEmailIpvc(body.email, errors);
+  if (!/^\d{6}$/.test(texto(body.code))) errors.code = "Insere o código de 6 dígitos.";
+  validarNovaPassword(body.newPassword, errors, "newPassword");
+  if (!body.confirmNewPassword) errors.confirmNewPassword = "Confirma a nova password.";
+  else if (body.confirmNewPassword !== body.newPassword) errors.confirmNewPassword = "As passwords não coincidem.";
+  return { errors, email };
 };
 
 const validarAlterarPassword = (body) => {
@@ -203,6 +220,8 @@ module.exports = {
   validarRegisto,
   validarCodigo,
   validarRecuperacao,
+  validarCodigoRecuperacao,
+  validarRedefinirPassword,
   validarAlterarPassword,
   validarPerfil,
   validarSugestao,

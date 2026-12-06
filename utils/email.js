@@ -1,5 +1,25 @@
 const nodemailer = require("nodemailer");
 
+// Configuração de transporte para o Nodemailer, permitindo que a aplicação envie emails através de um servidor SMTP
+const criarTransporte = () => nodemailer.createTransport({
+  host: process.env.SMTP_HOST,
+  port: Number(process.env.SMTP_PORT),
+  secure: process.env.SMTP_SECURE === "true",
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+});
+
+// Caracteres especiais
+const escaparHtml = (valor) => String(valor).replace(/[&<>"']/g, (caractere) => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  "\"": "&quot;",
+  "'": "&#39;"
+})[caractere]);
+
 const html = ({ nome, codigo }) =>
 `<!DOCTYPE html>
 <html lang="pt-PT">
@@ -30,7 +50,7 @@ const html = ({ nome, codigo }) =>
             <td style="padding:36px 32px 30px;">
               <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#A87700;">Confirmação de email</p>
               <h1 style="margin:12px 0 16px;font-size:26px;line-height:1.25;font-weight:700;color:#1F2A37;">Confirma o teu email</h1>
-              <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#3D4D61;">Olá ${nome},</p>
+              <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#3D4D61;">Olá ${escaparHtml(nome)},</p>
               <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#3D4D61;">Falta só um passo para começares a participar no CampusVoice. Insere este código na app para confirmares a tua conta:</p>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#FFF8E1" style="background:#FFF8E1;border:1px solid #FFEDB3;border-radius:14px;">
                 <tr>
@@ -57,16 +77,7 @@ const html = ({ nome, codigo }) =>
 </html>`;
 
 const enviarCodigoConfirmacao = async ({ destino, nome = "estudante", codigo }) => {
-  const transporte = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT),
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-
-  await transporte.sendMail({
+  await criarTransporte().sendMail({
     from: process.env.MAIL_FROM,
     to: destino,
     subject: "Confirma a tua conta no CampusVoice",
@@ -74,4 +85,27 @@ const enviarCodigoConfirmacao = async ({ destino, nome = "estudante", codigo }) 
   });
 };
 
-module.exports = { enviarCodigoConfirmacao };
+const enviarCodigoRecuperacao = async ({ destino, nome = "estudante", codigo }) => {
+  await criarTransporte().sendMail({
+    from: process.env.MAIL_FROM,
+    to: destino,
+    subject: "Recupera a tua password do CampusVoice",
+    html: `<!DOCTYPE html>
+<html lang="pt-PT">
+<head><meta charset="utf-8"><title>Recuperar password</title></head>
+<body style="font-family:Arial,sans-serif;color:#1F2A37;background:#F1EEE6;padding:32px 16px;">
+  <main style="max-width:560px;margin:0 auto;background:#FFFFFF;padding:32px;border-radius:20px;">
+    <p style="font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#A87700;">Recuperação de conta</p>
+    <h1 style="font-size:26px;">Recupera a tua password</h1>
+    <p>Olá ${escaparHtml(nome)},</p>
+    <p>Insere este código na app para definires uma nova password. O código é válido durante 10 minutos:</p>
+    <p style="padding:20px;text-align:center;background:#FFF8E1;border-radius:14px;font-size:36px;font-weight:700;letter-spacing:8px;">${codigo}</p>
+    <p style="font-size:14px;color:#56677D;">Se não pediste a recuperação da password, podes ignorar este email.</p>
+    <p style="font-size:13px;font-weight:600;">CampusVoice</p>
+  </main>
+</body>
+</html>`,
+  });
+};
+
+module.exports = { enviarCodigoConfirmacao, enviarCodigoRecuperacao };
