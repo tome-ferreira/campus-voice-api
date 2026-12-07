@@ -5,19 +5,11 @@ const rateLimit = require("express-rate-limit");
 const { User, Session } = require("../data/models");
 const { criarUtilizador } = require("../data/types");
 const auth = require("../middleware/auth");
-const { enviarCodigoConfirmacao } = require("../utils/email");
+const { enviarCodigoConfirmacao, enviarCodigoRecuperacao } = require("../utils/email");
 const { formatarUtilizadorAtual } = require("../utils/respostas");
-const {
-  erroValidacao,
-  validarLogin,
-  validarRegisto,
-  validarCodigo,
-  validarRecuperacao
-} = require("../utils/validacao");
+const { erroValidacao, validarLogin, validarRegisto, validarCodigo, validarRecuperacao,validarCodigoRecuperacao, validarRedefinirPassword } = require("../utils/validacao");
 
 const router = express.Router();
-
-const NAO_DISPONIVEL = { message: "Funcionalidade ainda não disponível" };
 
 const rateLimitLogin = rateLimit({
   windowMs: 60 * 1000, // 1 min
@@ -36,6 +28,18 @@ const rateLimitResendCode = rateLimit({
   windowMs: 5 * 60 * 1000, // 5 min
   limit: 2,                 
   message: { message: "Demasiados pedidos. Tenta novamente daqui a 5 minutos." },
+});
+
+const rateLimitRecuperacao = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  message: { message: "Demasiados pedidos. Tenta novamente daqui a 15 minutos." },
+});
+
+const rateLimitRedefinirPassword = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  message: { message: "Demasiadas tentativas. Tenta novamente daqui a 15 minutos." },
 });
 
 /* ---------- LOGIN / LOGOUT ---------- */
@@ -177,10 +181,85 @@ router.post("/resend-code", rateLimitResendCode, async (req, res) => {
   res.json({ message: "Novo email enviado com sucesso." });
 });
 
-// TODO: enviar o email com as instruções para definir uma nova password
-router.post("/forgot-password", (req, res) => {
-  if (erroValidacao(res, validarRecuperacao(req.body))) return;
-  res.status(501).json(NAO_DISPONIVEL);
+router.post("/forgot-password", rateLimitRecuperacao, async (req, res) => {
+  const { errors, email } = validarRecuperacao(req.body);
+  if (erroValidacao(res, errors)) return;
+
+  const user = await User.findOne({ email, emailVerified: true });
+  const message = "Se existir uma conta associada a este email, receberá um código para recuperar a password.";
+
+  if (!user) return res.json({ message });
+
+  const codigo = crypto.randomInt(100000, 1000000).toString();
+  user.passwordResetCode = crypto.createHash("sha256").update(codigo).digest("hex");
+  user.passwordResetExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  await user.save();
+
+  try {
+    await enviarCodigoRecuperacao({
+      destino: user.email,
+      nome: user.firstName,
+      codigo
+    });
+  } catch (erro) {
+    user.passwordResetCode = null;
+    user.passwordResetExpiresAt = null;
+    await user.save();
+    console.error("Erro ao enviar o email de recuperação:", erro.message);
+    return res.status(500).json({ message: "Não foi possível enviar o email de recuperação. Tenta novamente." });
+  }
+
+  res.json({ message });
+});
+
+router.post("/verify-reset-code", rateLimitRedefinirPassword, async (req, res) => {
+  const { errors, email } = validarCodigoRecuperacao(req.body);
+  if (erroValidacao(res, errors)) return;
+
+  const codigo = crypto.createHash("sha256").update(String(req.body.code).trim()).digest("hex");
+  const user = await User.findOne({
+    email,
+    emailVerified: true,
+    passwordResetCode: codigo,
+    passwordResetExpiresAt: { $gt: new Date() }
+  });
+
+  if (!user) {
+    return res.status(400).json({
+      message: "Não foi possível confirmar o código.",
+      errors: { code: "Código inválido ou expirado." }
+    });
+  }
+
+  res.json({ message: "Código confirmado." });
+});
+
+router.post("/reset-password", rateLimitRedefinirPassword, async (req, res) => {
+  const { errors, email } = validarRedefinirPassword(req.body);
+  if (erroValidacao(res, errors)) return;
+
+  const codigo = crypto.createHash("sha256").update(String(req.body.code).trim()).digest("hex");
+  const user = await User.findOne({
+    email,
+    emailVerified: true,
+    passwordResetCode: codigo,
+    passwordResetExpiresAt: { $gt: new Date() }
+  });
+
+  if (!user) {
+    return res.status(400).json({
+      message: "Não foi possível redefinir a password.",
+      errors: { code: "Código inválido ou expirado." }
+    });
+  }
+
+  user.password = await bcrypt.hash(req.body.newPassword, 10);
+  user.passwordResetCode = null;
+  user.passwordResetExpiresAt = null;
+  await user.save();
+  await Session.deleteMany({ userId: user.id });
+
+  res.json({ message: "Password redefinida com sucesso. Já podes iniciar sessão." });
 });
 
 module.exports = router;

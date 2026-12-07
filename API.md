@@ -10,7 +10,7 @@ cp .env.example .env     # PORT=3001, CORS_ORIGIN=http://localhost:3000
 npm start                # ou: npm run dev (reinicia ao gravar, node --watch)
 ```
 
-A API fica em `http://localhost:3001`. Utilizar o MongoDB através do Mongoose. Copia `.env.example` para `.env` e configura `MONGODB_URI` com a ligação à tua base de dados (por exemplo, `mongodb://127.0.0.1:27017/campus-voice` para MongoDB local). No primeiro arranque, os dados de exemplo são inseridos se a coleção `users` estiver vazia. Os dados permanecem após reiniciar a API; `POST /dev/reset` apaga os dados das coleções da API e volta a inserir o seed (apenas fora de `NODE_ENV=production`).
+A API fica em `http://localhost:3001`. Utilizar o MongoDB através do Mongoose. Copia `.env.example` para `.env` e configura `MONGODB_URI` com a ligação à tua base de dados (por exemplo, `mongodb://127.0.0.1:27017/campus-voice` para MongoDB local). Para enviar códigos de confirmação e recuperação, configura também `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` com os dados do teu fornecedor de email. Com Gmail, usa uma palavra-passe de aplicação em `SMTP_PASS`, não uses a palavra-passe normal da conta. No primeiro arranque, os dados de exemplo são inseridos se a coleção `users` estiver vazia. Os dados permanecem após reiniciar a API; `POST /dev/reset` apaga os dados das coleções da API e volta a inserir o seed (apenas fora de `NODE_ENV=production`).
 
 Testes: com o MongoDB e a API a correr, `npm test` (corre a coleção Postman com Newman). 
 
@@ -147,9 +147,14 @@ Comentários de topo do mais recente para o mais antigo e respostas por ordem cr
 | POST | `/auth/confirm-email` | nenhuma | `{ code }` | `501` |
 | POST | `/auth/resend-code` | nenhuma | `{ email }` | `501` |
 | POST | `/auth/forgot-password` | nenhuma | `{ email }` | `501` |
+| POST | `/auth/verify-reset-code` | nenhuma | `{ email, code }` | `501` |
+| POST | `/auth/reset-password` | nenhuma | `{ email, code, newPassword, confirmNewPassword }` | `501` |
 
 - Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos.", `429` após 5 falhas no mesmo minuto.
-- Os endpoints `501` **validam primeiro o body** (`400` com `errors`, ex.: email tem de ser `@ipvc.pt`, password ≥ 8 caracteres, passwords iguais, código de 6 dígitos) e depois respondem `501 { "message": "Funcionalidade ainda não disponível" }`.
+- Recuperar password: `POST /auth/forgot-password` envia por email um código de 6 dígitos válido durante 10 minutos. Limite de 3 pedidos por 15 minutos.
+- Validar código: `POST /auth/verify-reset-code` verifica o email e o código antes da app avançar para a página de nova password. Responde `400` para código inválido ou expirado.
+- Redefinir password: `POST /auth/reset-password` recebe o email, o código já validado e a nova password com confirmação. O código é de utilização única. Ao redefinir a password, todas as sessões da conta são terminadas. Responde `400` para código inválido ou expirado e limita a 5 tentativas por 15 minutos.
+- Os endpoints que ainda respondem `501` **validam primeiro o body** (`400` com `errors`).
 
 ### Perfil (`/me`)
 

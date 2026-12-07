@@ -15,6 +15,8 @@ const criarUtilizador = ({
   password = null,
   emailVerified = false,
   verificationCode = null,
+  passwordResetCode = null,
+  passwordResetExpiresAt = null,
   role = "user",
   isProtected = false
 }) => ({
@@ -25,6 +27,8 @@ const criarUtilizador = ({
   password,
   emailVerified,
   verificationCode,
+  passwordResetCode,
+  passwordResetExpiresAt,
   role,
   isProtected
 });
