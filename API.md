@@ -211,6 +211,13 @@ Exemplo — `POST /suggestions/s1/vote` com `{ "value": "up" }` → `200` com `"
 - Criar, regras: `title` obrigatório e ≤ 120; `description` obrigatória e ≤ 1000; `openedAt` e `closesAt` obrigatórias e válidas; `closesAt` no futuro e depois de `openedAt`; 2 a 10 opções, cada uma preenchida, ≤ 80 caracteres e sem repetidas (sem distinguir maiúsculas). Erros das opções em `options` (quantidade) e `options.<i>`.
 - Erros: `400` (validação, `optionId` inválido, `closesAt` em falta/no passado ao reabrir), `401`, `403` (admin a votar; utilizador em rotas de admin), `404`, `409` (votar/fechar uma votação fechada; reabrir uma aberta).
 
+#### Tempo real
+
+- Ligar ao Socket.IO com o token normal: `io(URL, { auth: { token } })`.
+- Entrar na sala da votação com `socket.emit("entrar", "poll:<id>")`.
+- Após um voto, fecho ou reabertura, os membros recebem `poll:updated` com o mesmo formato de `GET /polls/:id`, calculado individualmente para cada utilizador. Utilizadores não recebem votações antes de estas abrirem.
+- O evento não inclui a identidade de quem votou; quem ainda não votou continua sem ver os resultados enquanto a votação estiver aberta.
+
 Exemplo — `POST /polls/p1/reopen` com `{ "closesAt": "2020-01-01T10:00:00Z" }` → `400 { "errors": { "closesAt": "A nova data de fecho tem de ser no futuro." } }`.
 
 ### Utilizadores (administração)
