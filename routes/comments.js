@@ -7,6 +7,7 @@ const admin = require("../middleware/admin");
 const { formatarConversa } = require("../utils/respostas");
 const { apagarComentarios } = require("../utils/calculos");
 const { erroValidacao, validarComentario } = require("../utils/validacao");
+const { emitirConversa } = require("../realtime/comentarios");
 
 const router = express.Router();
 
@@ -54,6 +55,8 @@ router.post("/suggestions/:id/comments", auth, async (req, res) => {
   });
   await Comment.create(comentario);
 
+  await emitirConversa(sugestao.id);
+
   const dados = await carregarDados();
   res.status(201).json({ commentId: comentario.id, ...formatarConversa(sugestao, req.user, dados) });
 });
@@ -66,6 +69,8 @@ router.delete("/comments/:id", auth, admin, async (req, res) => {
   }
 
   await apagarComentarios([comentario.id]);
+
+  await emitirConversa(comentario.suggestionId);
 
   const sugestao = await Suggestion.findOne({ id: comentario.suggestionId }).lean();
   const dados = await carregarDados();
