@@ -2,8 +2,10 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
+const http = require("node:http");
 //const { reset } = require("./data/db");
 const { reiniciarDados, semearSeVazio, ligarMongoDB } = require("./data/db");
+const { iniciarRealtime } = require("./realtime");
 
 const authRoutes = require("./routes/auth");
 const meRoutes = require("./routes/me");
@@ -69,7 +71,9 @@ const iniciarServidor = async () => {
     await ligarMongoDB();
     await semearSeVazio();
 
-    app.listen(PORT, () => {
+    const servidor = http.createServer(app);
+    iniciarRealtime(servidor);
+    servidor.listen(PORT, () => {
       console.log(`API do CampusVoice a funcionar em http://localhost:${PORT}`);
     });
   } catch (erro) {
