@@ -3,8 +3,6 @@ const { carregarDados } = require("../data/db");
 const { Suggestion } = require("../data/models");
 const { formatarConversa } = require("../utils/respostas");
 
-// Steps: recebe id sugestão -> verifica quem está na servidor de sockets -> manda a conversa atualizada para cada cliente 
-
 async function emitirConversa(suggestionId) {
   const io = obterIo(); // Server de sockets
 
