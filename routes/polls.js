@@ -7,6 +7,7 @@ const admin = require("../middleware/admin");
 const { formatarVotacao } = require("../utils/respostas");
 const { votacaoFechada } = require("../utils/calculos");
 const { erroValidacao, validarVotacao, validarReabertura } = require("../utils/validacao");
+const { emitirVotacao } = require("../realtime/votacoes");
 
 const router = express.Router();
 
@@ -94,6 +95,7 @@ router.post("/:id/vote", async (req, res) => {
     { upsert: true }
   );
 
+  await emitirVotacao(votacao.id);
   const dados = await carregarDados();
   res.json(formatarVotacao(votacao, req.user, dados));
 });
@@ -136,6 +138,7 @@ router.post("/:id/close", admin, async (req, res) => {
     { $set: { closesAt: votacao.closesAt, openedAt: votacao.openedAt } }
   );
 
+  await emitirVotacao(votacao.id);
   const dados = await carregarDados();
   res.json(formatarVotacao(votacao, req.user, dados));
 });
@@ -153,6 +156,7 @@ router.post("/:id/reopen", admin, async (req, res) => {
   votacao.closesAt = new Date(req.body.closesAt).toISOString();
   await Poll.updateOne({ id: votacao.id }, { $set: { closesAt: votacao.closesAt } });
 
+  await emitirVotacao(votacao.id);
   const dados = await carregarDados();
   res.json(formatarVotacao(votacao, req.user, dados));
 });
