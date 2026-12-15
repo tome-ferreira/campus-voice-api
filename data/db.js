@@ -1,6 +1,6 @@
 const ligarMongoDB = require("./ligacao");
 const { criarSeed } = require("./seed");
-const { User, Suggestion, Comment, Poll, SuggestionVote, PollVote, Session } = require("./models");
+const { User, Suggestion, Comment, Poll, SuggestionVote, PollVote, Session, Notification } = require("./models");
 
 
 /* ---------- PERSISTÊNCIA MONGODB ---------- */
@@ -29,7 +29,8 @@ const reiniciarDados = async () => {
     Poll.deleteMany({}),
     SuggestionVote.deleteMany({}),
     PollVote.deleteMany({}),
-    Session.deleteMany({})
+    Session.deleteMany({}),
+    Notification.deleteMany({})
   ]);
 
   const seed = criarSeed();

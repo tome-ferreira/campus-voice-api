@@ -21,7 +21,9 @@ const suggestionSchema = new mongoose.Schema({
   authorId: { type: String, required: true },
   createdAt: { type: String, required: true },
   status: { type: String, enum: ["open", "applied"], default: "open" },
-  appliedAt: { type: String, default: null }
+  appliedAt: { type: String, default: null },
+  // Último saldo não nulo (1 ou -1; 0 se nunca teve votos), para notificar quando muda de sinal
+  lastScoreSign: { type: Number, default: 0 }
 }, { versionKey: false, collection: "suggestions" });
 
 const commentSchema = new mongoose.Schema({
@@ -44,7 +46,9 @@ const pollSchema = new mongoose.Schema({
   description: { type: String, required: true },
   openedAt: { type: String, required: true },
   closesAt: { type: String, required: true },
-  options: { type: [pollOptionSchema], default: [] }
+  options: { type: [pollOptionSchema], default: [] },
+  // Último estado já notificado ("scheduled", "open" ou "closed"); null até ser verificado pela primeira vez
+  notifiedStatus: { type: String, enum: ["scheduled", "open", "closed", null], default: null }
 }, { versionKey: false, collection: "polls" });
 
 const suggestionVoteSchema = new mongoose.Schema({
@@ -74,6 +78,21 @@ const sessionSchema = new mongoose.Schema({
   userId: { type: String, required: true }
 }, { versionKey: false, collection: "sessions" });
 
+const notificationSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  userId: { type: String, required: true },
+  type: { type: String, required: true },
+  // Cópias do momento: a sugestão ou votação pode mudar de título ou ser apagada depois
+  title: { type: String, default: null },
+  actorName: { type: String, default: null },
+  suggestionId: { type: String, default: null },
+  pollId: { type: String, default: null },
+  createdAt: { type: String, required: true },
+  readAt: { type: String, default: null }
+}, { versionKey: false, collection: "notifications" });
+
+notificationSchema.index({ userId: 1, createdAt: -1 });
+
 module.exports = {
   User: mongoose.model("User", userSchema),
   Suggestion: mongoose.model("Suggestion", suggestionSchema),
@@ -81,5 +100,6 @@ module.exports = {
   Poll: mongoose.model("Poll", pollSchema),
   SuggestionVote: mongoose.model("SuggestionVote", suggestionVoteSchema),
   PollVote: mongoose.model("PollVote", pollVoteSchema),
-  Session: mongoose.model("Session", sessionSchema)
+  Session: mongoose.model("Session", sessionSchema),
+  Notification: mongoose.model("Notification", notificationSchema)
 };

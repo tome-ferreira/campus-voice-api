@@ -1,4 +1,4 @@
-const { Comment, Suggestion, SuggestionVote, PollVote, Session, User } = require("../data/models");
+const { Comment, Suggestion, SuggestionVote, PollVote, Session, User, Notification } = require("../data/models");
 
 /* ---------- SUGESTÕES ---------- */
 
@@ -98,6 +98,7 @@ const apagarUtilizador = async (userId) => {
     SuggestionVote.deleteMany({ userId }),
     PollVote.deleteMany({ userId }),
     Session.deleteMany({ userId }),
+    Notification.deleteMany({ userId }),
     User.deleteOne({ id: userId })
   ]);
 };

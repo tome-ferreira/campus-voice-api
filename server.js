@@ -14,6 +14,7 @@ const suggestionsRoutes = require("./routes/suggestions");
 const commentsRoutes = require("./routes/comments");
 const pollsRoutes = require("./routes/polls");
 const usersRoutes = require("./routes/users");
+const notificationsRoutes = require("./routes/notifications");
 
 const app = express();
 
@@ -41,6 +42,7 @@ app.use("/suggestions", suggestionsRoutes);
 app.use("/", commentsRoutes);
 app.use("/polls", pollsRoutes);
 app.use("/users", usersRoutes);
+app.use("/notifications", notificationsRoutes);
 
 // Só para testes (Postman/Newman): volta aos dados do seed
 if (process.env.NODE_ENV !== "production") {

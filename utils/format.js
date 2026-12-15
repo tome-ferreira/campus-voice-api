@@ -40,6 +40,8 @@ const plural = (n, singular, plural) => n + " " + (n === 1 ? singular : plural);
 const comentariosLabel = (n) => plural(n, "comentário", "comentários");
 const votosLabel = (n) => plural(n, "voto", "votos");
 const respostasLabel = (n) => plural(n, "resposta", "respostas");
+const notificacoesPorLerLabel = (n) =>
+  n === 0 ? "Sem notificações por ler" : plural(n, "notificação por ler", "notificações por ler");
 
 const nomeCompleto = (user) => user.firstName + " " + user.lastName;
 
@@ -53,6 +55,7 @@ module.exports = {
   comentariosLabel,
   votosLabel,
   respostasLabel,
+  notificacoesPorLerLabel,
   nomeCompleto,
   PAPEIS,
   ESTADOS_SUGESTAO,
