@@ -134,6 +134,25 @@ Comentários de topo do mais recente para o mais antigo e respostas por ordem cr
 - **Admin** recebe sempre os resultados e ainda `voteCount`, `voteCountLabel` (`"9 votos"`) e `isLeading` por opção, mais `totalVotes` e `totalVotesLabel`.
 - **Voto secreto**: nenhuma resposta diz quem votou em quê.
 
+### Notificação
+
+```json
+{
+  "id": "n_mxonltya9e3gu",
+  "type": "comment",
+  "title": "Novo comentário",
+  "message": "Rita Costa comentou a tua sugestão «Micro-ondas na cantina».",
+  "createdAt": "2026-12-15T12:04:25.186Z",
+  "createdAtLabel": "Há 5 minutos",
+  "isRead": false,
+  "target": { "type": "suggestion", "id": "s7" }
+}
+```
+
+- `title` é um título curto (para o alerta) e `message` o texto completo, ambos em PT-PT.
+- `target` diz para onde a notificação leva: `{ type: "suggestion" | "poll", id }`, ou `null` (mudança de papel, sugestão apagada, ou sugestão/votação que entretanto deixou de existir).
+- Os títulos das sugestões e votações e o nome de quem fez a ação são guardados no momento da notificação.
+
 ## Endpoints
 
 ### Auth
@@ -230,6 +249,39 @@ Exemplo — `POST /suggestions/s1/vote` com `{ "value": "up" }` → `200` com `"
 - Antes de cada emissão a API volta a confirmar a sessão e o papel de cada socket: uma sessão terminada é desligada e um papel alterado passa a valer logo (um admin despromovido deixa de receber contagens).
 
 Exemplo — `POST /polls/p1/reopen` com `{ "closesAt": "2020-01-01T10:00:00Z" }` → `400 { "errors": { "closesAt": "A nova data de fecho tem de ser no futuro." } }`.
+
+### Notificações
+
+| Método | URL | Auth | Body | Resposta |
+|---|---|---|---|---|
+| GET | `/notifications` | utilizador | – | `200 { unreadCount, unreadCountLabel, notifications }` |
+| GET | `/notifications/unread-count` | utilizador | – | `200 { unreadCount, unreadCountLabel }` |
+| POST | `/notifications/:id/read` | utilizador | – | `200 { notification, unreadCount, unreadCountLabel }` |
+| POST | `/notifications/read-all` | utilizador | – | `200` igual a `GET /notifications` |
+
+- Cada utilizador só vê as suas. A lista traz as 50 mais recentes, da mais nova para a mais antiga.
+- `unreadCountLabel`: `"Sem notificações por ler"`, `"1 notificação por ler"`, `"3 notificações por ler"`.
+- Erros: `401`, `404` (não existe ou é de outra pessoa).
+
+| `type` | Quem recebe | Quando |
+|---|---|---|
+| `comment` | autor da sugestão | alguém comenta a sua sugestão |
+| `reply` | autor do comentário | alguém responde ao seu comentário |
+| `score_positive` / `score_negative` | autor da sugestão | o saldo de votos passa de negativo a positivo, ou o contrário (passar pelo 0 não conta) |
+| `suggestion_applied` | autor da sugestão | a administração marca-a como aplicada |
+| `suggestion_deleted` | autor da sugestão | a administração apaga-a |
+| `poll_opened` | todos os utilizadores | uma votação abre (ao criar, na data de abertura ou ao reabrir) |
+| `poll_closed` | todos os utilizadores | uma votação fecha (na data de fecho ou mais cedo pela administração) |
+| `role_promoted` / `role_demoted` | o próprio | passa a admin / deixa de ser admin |
+
+- Ninguém é notificado das suas próprias ações. Quem recebe a resposta a um comentário na própria sugestão só recebe `reply`.
+- A abertura e o fecho pela passagem do tempo são verificados a cada 15 segundos.
+
+#### Tempo real
+
+- Cada socket autenticado entra sozinho na sala `user:<id>` (não é preciso `entrar`).
+- Notificação nova: `notification:new` com `{ notification, unreadCount, unreadCountLabel }`.
+- Notificações marcadas como lidas (por exemplo, noutro separador): `notifications:read` com `{ unreadCount, unreadCountLabel }`.
 
 ### Utilizadores (administração)
 
