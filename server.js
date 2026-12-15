@@ -6,6 +6,7 @@ const http = require("node:http");
 //const { reset } = require("./data/db");
 const { reiniciarDados, semearSeVazio, ligarMongoDB } = require("./data/db");
 const { iniciarRealtime } = require("./realtime");
+const { reiniciarLimites } = require("./middleware/limites");
 
 const authRoutes = require("./routes/auth");
 const meRoutes = require("./routes/me");
@@ -45,6 +46,7 @@ app.use("/users", usersRoutes);
 if (process.env.NODE_ENV !== "production") {
   app.post("/dev/reset", async (req, res) => {
     await reiniciarDados();
+    await reiniciarLimites();
     res.status(204).end();
   });
 }

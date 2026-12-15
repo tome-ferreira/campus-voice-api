@@ -12,7 +12,7 @@ npm start                # ou: npm run dev (reinicia ao gravar, node --watch)
 
 A API fica em `http://localhost:3001`. Utilizar o MongoDB através do Mongoose. Copia `.env.example` para `.env` e configura `MONGODB_URI` com a ligação à tua base de dados (por exemplo, `mongodb://127.0.0.1:27017/campus-voice` para MongoDB local). Para enviar códigos de confirmação e recuperação, configura também `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` com os dados do teu fornecedor de email. Com Gmail, usa uma palavra-passe de aplicação em `SMTP_PASS`, não uses a palavra-passe normal da conta. Com `SMTP_DISABLED=true` não é enviado nenhum email: os códigos aparecem no log da API (útil em desenvolvimento e nos testes). No primeiro arranque, os dados de exemplo são inseridos se a coleção `users` estiver vazia. Os dados permanecem após reiniciar a API; `POST /dev/reset` apaga os dados das coleções da API e volta a inserir o seed (apenas fora de `NODE_ENV=production`).
 
-Testes: com o MongoDB e a API a correr, `npm test` (corre a coleção Postman com Newman). 
+Testes: com o MongoDB e a API a correr com `SMTP_DISABLED=true`, `npm test` (corre a coleção Postman com Newman). A coleção chama `POST /dev/reset`, que também repõe os limites de pedidos, por isso pode ser repetida.
 
 
 ## Utilizadores de exemplo
