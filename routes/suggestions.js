@@ -8,6 +8,7 @@ const { formatarSugestao } = require("../utils/respostas");
 const { apagarSugestao } = require("../utils/calculos");
 const { erroValidacao, validarSugestao, validarVotoSugestao } = require("../utils/validacao");
 const { emitirConversa } = require("../realtime/comentarios");
+const { saldoDaSugestao, notificarMudancaDeSaldo } = require("../utils/notificacoes");
 
 const router = express.Router();
 
@@ -91,6 +92,8 @@ router.post("/:id/vote", async (req, res) => {
     return res.status(409).json({ message: "Esta sugestão já foi aplicada e não aceita votos." });
   }
 
+  const saldoAntes = await saldoDaSugestao(sugestao.id);
+
   if (req.body.value) {
     await SuggestionVote.updateOne(
       { suggestionId: sugestao.id, userId: req.user.id },
@@ -100,6 +103,8 @@ router.post("/:id/vote", async (req, res) => {
   } else {
     await SuggestionVote.deleteOne({ suggestionId: sugestao.id, userId: req.user.id });
   }
+
+  await notificarMudancaDeSaldo(sugestao, saldoAntes, await saldoDaSugestao(sugestao.id), req.user);
 
   const dados = await carregarDados();
   res.json(formatarSugestao(sugestao, req.user, dados));
