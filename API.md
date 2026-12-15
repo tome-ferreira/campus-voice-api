@@ -150,7 +150,7 @@ Comentários de topo do mais recente para o mais antigo e respostas por ordem cr
 | POST | `/auth/verify-reset-code` | nenhuma | `{ email, code }` | `200 { message }` |
 | POST | `/auth/reset-password` | nenhuma | `{ email, code, newPassword, confirmNewPassword }` | `200 { message }` |
 
-- Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos.", `429` após 5 falhas no mesmo minuto.
+- Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos." (a mesma resposta para email inexistente e password errada, para não revelar se a conta existe), `401` "Conta não confirmada, tens de confirmar o teu email." (só com a password certa), `429` após 5 falhas no mesmo minuto.
 - Registo: cria a conta por confirmar e envia por email um código de 6 dígitos. `400` (validação), `409` (email já registado). Só se faz login depois de confirmar.
 - Confirmar email: `400` com `errors.code` para código inválido ou expirado; `429` após 2 tentativas em 5 minutos.
 - Reenviar código: gera e envia um código novo a uma conta por confirmar; `404` se não houver conta por confirmar com esse email; `429` após 2 pedidos em 5 minutos.

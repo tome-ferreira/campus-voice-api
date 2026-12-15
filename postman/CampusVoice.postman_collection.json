@@ -3024,7 +3024,54 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "const json = pm.response.json();",
-                  "pm.test(\"Tem message em PT-PT\", () => pm.expect(json.message).to.be.a(\"string\").and.not.empty);"
+                  "pm.test(\"Mensagem genérica (não revela se a conta existe)\", () => pm.expect(json.message).to.eql(\"Email ou password incorretos.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login com email inexistente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ninguem@ipvc.pt\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Mensagem genérica (não revela se a conta existe)\", () => pm.expect(json.message).to.eql(\"Email ou password incorretos.\"));"
                 ]
               }
             }

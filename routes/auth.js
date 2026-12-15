@@ -17,6 +17,8 @@ const { erroValidacao, validarLogin, validarRegisto, validarCodigo, validarRecup
 
 const router = express.Router();
 
+const HASH_FICTICIO = bcrypt.hashSync(crypto.randomUUID(), 10);
+
 /* ---------- LOGIN / LOGOUT ---------- */
 
 router.post("/login", rateLimitLogin, async (req, res) => {
@@ -28,14 +30,12 @@ router.post("/login", rateLimitLogin, async (req, res) => {
 
   const user = await User.findOne({ email: email });
 
-  if (!user){
-    return res.status(401).json({ message: "Não existe nenhum utilizador com este email." });
-  }
+  // O bcrypt corre sempre (com um hash fictício se o email não existir) e a mensagem é a mesma:
+  // nem a resposta nem o tempo que demora revelam se existe uma conta com este email
+  const passwordCerta = await bcrypt.compare(req.body.password, user?.password || HASH_FICTICIO);
 
-  const passwordDesencriptar = await bcrypt.compare(req.body.password, user.password);
-
-  if (!passwordDesencriptar) {
-    return res.status(401).json({ message: "Password incorreta." });
+  if (!user || !passwordCerta) {
+    return res.status(401).json({ message: "Email ou password incorretos." });
   }
 
   if (user.emailVerified !== true) {
