@@ -8,7 +8,7 @@ const { formatarSugestao } = require("../utils/respostas");
 const { apagarSugestao } = require("../utils/calculos");
 const { erroValidacao, validarSugestao, validarVotoSugestao } = require("../utils/validacao");
 const { emitirConversa } = require("../realtime/comentarios");
-const { saldoDaSugestao, notificarMudancaDeSaldo } = require("../utils/notificacoes");
+const { enviarNotificacoes, saldoDaSugestao, notificarMudancaDeSaldo } = require("../utils/notificacoes");
 
 const router = express.Router();
 
@@ -129,6 +129,11 @@ router.post("/:id/apply", admin, async (req, res) => {
 
   // Deixa de aceitar comentários
   await emitirConversa(sugestao.id);
+  await enviarNotificacoes([sugestao.authorId], {
+    type: "suggestion_applied",
+    title: sugestao.title,
+    suggestionId: sugestao.id
+  });
 
   const dados = await carregarDados();
   res.json(formatarSugestao(sugestao, req.user, dados));
@@ -141,6 +146,12 @@ router.delete("/:id", admin, async (req, res) => {
 
   await apagarSugestao(sugestao.id);
   await emitirConversa(sugestao.id);
+  // O título fica guardado na notificação: a sugestão já não existe
+  await enviarNotificacoes([sugestao.authorId], {
+    type: "suggestion_deleted",
+    title: sugestao.title,
+    suggestionId: sugestao.id
+  });
   res.status(204).end();
 });
 

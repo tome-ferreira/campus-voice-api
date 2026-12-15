@@ -9,6 +9,7 @@ const { apagarUtilizador } = require("../utils/calculos");
 const { nomeCompleto } = require("../utils/format");
 const { emitirConversa } = require("../realtime/comentarios");
 const { emitirVotacao } = require("../realtime/votacoes");
+const { enviarNotificacoes } = require("../utils/notificacoes");
 
 const router = express.Router();
 
@@ -69,8 +70,13 @@ router.patch("/:id/role", async (req, res) => {
   const user = await encontrarAlteravel(req, res);
   if (!user) return;
 
+  const papelAnterior = user.role;
   user.role = req.body.role;
   await User.updateOne({ id: user.id }, { $set: { role: user.role } });
+
+  if (papelAnterior !== user.role) {
+    await enviarNotificacoes([user.id], { type: user.role === "admin" ? "role_promoted" : "role_demoted" });
+  }
   res.json(formatarUtilizadorParaAdmin(user, req.user));
 });
 
