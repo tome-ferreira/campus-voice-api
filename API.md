@@ -194,6 +194,12 @@ Exemplo — `POST /suggestions/s1/vote` com `{ "value": "up" }` → `200` com `"
 - As escritas devolvem a secção inteira já atualizada (árvore e `commentCount`), para a app substituir o que mostra.
 - Erros: `400` (`body`: "Escreve um comentário." / máximo 500), `401`, `403` (admin a comentar; utilizador a apagar), `404` (sugestão, comentário pai ou comentário inexistentes), `409` (sugestão aplicada).
 
+#### Tempo real
+
+- Entrar na sala com `socket.emit("entrar", "suggestion:<id>:comments")` (ligação como nas votações).
+- Depois de um comentário novo, de um comentário apagado (com as respostas), de a sugestão ser aplicada ou de um utilizador ser apagado (cascata), os membros recebem `comments:updated` com o mesmo formato de `GET /suggestions/:id/comments`, calculado para cada um.
+- Se a sugestão for apagada, a sala recebe `comments:removed` com `{ suggestionId }` (sem outros dados).
+
 ### Votações
 
 | Método | URL | Auth | Body / Query | Resposta |
@@ -217,6 +223,8 @@ Exemplo — `POST /suggestions/s1/vote` com `{ "value": "up" }` → `200` com `"
 - Entrar na sala da votação com `socket.emit("entrar", "poll:<id>")`.
 - Após um voto, fecho ou reabertura, os membros recebem `poll:updated` com o mesmo formato de `GET /polls/:id`, calculado individualmente para cada utilizador. Utilizadores não recebem votações antes de estas abrirem.
 - O evento não inclui a identidade de quem votou; quem ainda não votou continua sem ver os resultados enquanto a votação estiver aberta.
+- Também é emitido quando um utilizador que votou é apagado (os resultados mudam).
+- Antes de cada emissão a API volta a confirmar a sessão e o papel de cada socket: uma sessão terminada é desligada e um papel alterado passa a valer logo (um admin despromovido deixa de receber contagens).
 
 Exemplo — `POST /polls/p1/reopen` com `{ "closesAt": "2020-01-01T10:00:00Z" }` → `400 { "errors": { "closesAt": "A nova data de fecho tem de ser no futuro." } }`.
 

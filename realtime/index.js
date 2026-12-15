@@ -38,6 +38,39 @@ const ligar = (socket) => {
   });
 };
 
+/* ---------- QUEM ESTÁ A VER ---------- */
+
+// O socket.data.user é do momento do handshake. Antes de emitir volta-se à BD: a sessão pode ter
+// terminado (logout, conta apagada) e o papel pode ter mudado (um admin despromovido deixa de ver contagens).
+// Devolve [{ socket, user }] só com sockets válidos; os outros são desligados.
+const visualizadoresAtuais = async (sockets, dados) => {
+  const tokens = sockets.map((socket) => socket.data.token);
+  const sessoes = await Session.find({ token: { $in: tokens } }).lean();
+  const userIdPorToken = new Map(sessoes.map((sessao) => [sessao.token, sessao.userId]));
+
+  const visualizadores = [];
+  for (const socket of sockets) {
+    const userId = userIdPorToken.get(socket.data.token);
+    const user = userId ? dados.users.find((u) => u.id === userId) : null;
+    if (!user) {
+      socket.disconnect(true);
+      continue;
+    }
+    socket.data.user = user;
+    visualizadores.push({ socket, user });
+  }
+  return visualizadores;
+};
+
+// As emissões correm depois de a escrita já estar na BD: uma falha no tempo real não pode virar um 500
+const emitirComSeguranca = (nome, emitir) => async (...args) => {
+  try {
+    await emitir(...args);
+  } catch (erro) {
+    console.error(`Erro ao emitir ${nome}:`, erro);
+  }
+};
+
 /* ---------- ARRANQUE ---------- */
 
 const iniciarRealtime = (servidor) => {
@@ -55,4 +88,4 @@ const iniciarRealtime = (servidor) => {
 
 const obterIo = () => io;
 
-module.exports = { iniciarRealtime, obterIo };
+module.exports = { iniciarRealtime, obterIo, visualizadoresAtuais, emitirComSeguranca };
