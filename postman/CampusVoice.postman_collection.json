@@ -4336,7 +4336,7 @@
           ]
         },
         {
-          "name": "501 Registar",
+          "name": "Registar conta",
           "request": {
             "method": "POST",
             "header": [
@@ -4374,16 +4374,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 501\", () => pm.response.to.have.status(501));",
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
                   "const json = pm.response.json();",
-                  "pm.test(\"Mensagem 501\", () => pm.expect(json.message).to.eql(\"Funcionalidade ainda não disponível\"));"
+                  "pm.test(\"Pede para confirmar o email\", () => pm.expect(json.message).to.eql(\"Conta criada. Verifica o teu email para confirmares a conta.\"));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "501 Confirmar email",
+          "name": "Confirmar email com código errado",
           "request": {
             "method": "POST",
             "header": [
@@ -4421,9 +4421,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 501\", () => pm.response.to.have.status(501));",
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
                   "const json = pm.response.json();",
-                  "pm.test(\"Mensagem 501\", () => pm.expect(json.message).to.eql(\"Funcionalidade ainda não disponível\"));"
+                  "pm.test(\"Código inválido\", () => pm.expect(json.errors.code).to.eql(\"Código inválido ou expirado.\"));"
                 ]
               }
             }
@@ -4477,7 +4477,7 @@
           ]
         },
         {
-          "name": "501 Reenviar código",
+          "name": "Reenviar código",
           "request": {
             "method": "POST",
             "header": [
@@ -4515,9 +4515,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 501\", () => pm.response.to.have.status(501));",
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "pm.test(\"Mensagem 501\", () => pm.expect(json.message).to.eql(\"Funcionalidade ainda não disponível\"));"
+                  "pm.test(\"Confirma o envio\", () => pm.expect(json.message).to.eql(\"Novo email enviado com sucesso.\"));"
                 ]
               }
             }

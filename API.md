@@ -17,14 +17,14 @@ Testes: com o MongoDB e a API a correr com `SMTP_DISABLED=true`, `npm test` (cor
 
 ## Utilizadores de exemplo
 
-Só estas duas contas conseguem fazer login (passwords em texto simples **de propósito nesta fase**):
+Contas principais para testar:
 
 | Email | Password | Papel |
 |---|---|---|
 | `ana.silva@ipvc.pt` | `password123` | utilizador comum |
 | `admin@ipvc.pt` | `password123` | admin (conta protegida, `isProtected: true`) |
 
-Os restantes utilizadores do seed (`u2`…`u15`, `helena.brito@ipvc.pt`, admin) existem como autores e votantes, mas não têm password.
+Os restantes utilizadores do seed (`u2`…`u15` e `helena.brito@ipvc.pt`, admin) são autores e votantes e entram com a password `password`. As passwords são guardadas com bcrypt.
 
 ## Token
 
@@ -143,18 +143,21 @@ Comentários de topo do mais recente para o mais antigo e respostas por ordem cr
 | POST | `/auth/login` | nenhuma | `{ email, password }` | `200 { token, user }` |
 | POST | `/auth/logout` | utilizador | – | `204` |
 | GET | `/auth/me` | utilizador | – | `200` utilizador (com `greeting`) |
-| POST | `/auth/register` | nenhuma | `{ firstName, lastName, email, password, confirmPassword }` | `501` |
-| POST | `/auth/confirm-email` | nenhuma | `{ code }` | `501` |
-| POST | `/auth/resend-code` | nenhuma | `{ email }` | `501` |
-| POST | `/auth/forgot-password` | nenhuma | `{ email }` | `501` |
-| POST | `/auth/verify-reset-code` | nenhuma | `{ email, code }` | `501` |
-| POST | `/auth/reset-password` | nenhuma | `{ email, code, newPassword, confirmNewPassword }` | `501` |
+| POST | `/auth/register` | nenhuma | `{ firstName, lastName, email, password, confirmPassword }` | `201 { message }` |
+| POST | `/auth/confirm-email` | nenhuma | `{ code }` | `200 { message }` |
+| POST | `/auth/resend-code` | nenhuma | `{ email }` | `200 { message }` |
+| POST | `/auth/forgot-password` | nenhuma | `{ email }` | `200 { message }` |
+| POST | `/auth/verify-reset-code` | nenhuma | `{ email, code }` | `200 { message }` |
+| POST | `/auth/reset-password` | nenhuma | `{ email, code, newPassword, confirmNewPassword }` | `200 { message }` |
 
 - Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos.", `429` após 5 falhas no mesmo minuto.
+- Registo: cria a conta por confirmar e envia por email um código de 6 dígitos. `400` (validação), `409` (email já registado). Só se faz login depois de confirmar.
+- Confirmar email: `400` com `errors.code` para código inválido ou expirado; `429` após 2 tentativas em 5 minutos.
+- Reenviar código: gera e envia um código novo a uma conta por confirmar; `404` se não houver conta por confirmar com esse email; `429` após 2 pedidos em 5 minutos.
 - Recuperar password: `POST /auth/forgot-password` envia por email um código de 6 dígitos válido durante 10 minutos. Limite de 3 pedidos por 15 minutos.
 - Validar código: `POST /auth/verify-reset-code` verifica o email e o código antes da app avançar para a página de nova password. Responde `400` para código inválido ou expirado.
 - Redefinir password: `POST /auth/reset-password` recebe o email, o código já validado e a nova password com confirmação. O código é de utilização única. Ao redefinir a password, todas as sessões da conta são terminadas. Responde `400` para código inválido ou expirado e limita a 5 tentativas por 15 minutos.
-- Os endpoints que ainda respondem `501` **validam primeiro o body** (`400` com `errors`).
+- `PUT /me/password` ainda responde `501`, mas **valida primeiro o body** (`400` com `errors`).
 
 ### Perfil (`/me`)
 
