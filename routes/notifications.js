@@ -2,6 +2,7 @@ const express = require("express");
 const { Notification, Suggestion, Poll } = require("../data/models");
 const auth = require("../middleware/auth");
 const { formatarNotificacao, formatarContagemPorLer } = require("../utils/respostas");
+const { emitirContagem } = require("../realtime/notificacoes");
 
 const router = express.Router();
 
@@ -62,7 +63,10 @@ router.post("/read-all", async (req, res) => {
     { userId: req.user.id, readAt: null },
     { $set: { readAt: new Date().toISOString() } }
   );
-  res.json(await listar(req.user.id));
+
+  const lista = await listar(req.user.id);
+  await emitirContagem(req.user.id, formatarContagemPorLer(lista.unreadCount));
+  res.json(lista);
 });
 
 router.post("/:id/read", async (req, res) => {
@@ -75,6 +79,7 @@ router.post("/:id/read", async (req, res) => {
   }
 
   const [existentes, porLer] = await Promise.all([alvosExistentes([notificacao]), contarPorLer(req.user.id)]);
+  await emitirContagem(req.user.id, formatarContagemPorLer(porLer));
   res.json({ notification: formatarNotificacao(notificacao, existentes), ...formatarContagemPorLer(porLer) });
 });
 
