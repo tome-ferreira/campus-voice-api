@@ -7,6 +7,7 @@ const admin = require("../middleware/admin");
 const { formatarSugestao } = require("../utils/respostas");
 const { apagarSugestao } = require("../utils/calculos");
 const { erroValidacao, validarSugestao, validarVotoSugestao } = require("../utils/validacao");
+const { emitirConversa } = require("../realtime/comentarios");
 
 const router = express.Router();
 
@@ -121,6 +122,9 @@ router.post("/:id/apply", admin, async (req, res) => {
     { $set: { status: sugestao.status, appliedAt: sugestao.appliedAt } }
   );
 
+  // Deixa de aceitar comentários
+  await emitirConversa(sugestao.id);
+
   const dados = await carregarDados();
   res.json(formatarSugestao(sugestao, req.user, dados));
 });
@@ -131,6 +135,7 @@ router.delete("/:id", admin, async (req, res) => {
   if (!sugestao) return;
 
   await apagarSugestao(sugestao.id);
+  await emitirConversa(sugestao.id);
   res.status(204).end();
 });
 

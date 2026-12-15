@@ -1,12 +1,14 @@
 const express = require("express");
 const { carregarDados } = require("../data/db");
-const { User } = require("../data/models");
+const { User, Suggestion, Comment, PollVote } = require("../data/models");
 const { PAPEIS } = require("../data/types");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
 const { formatarUtilizadorParaAdmin } = require("../utils/respostas");
 const { apagarUtilizador } = require("../utils/calculos");
 const { nomeCompleto } = require("../utils/format");
+const { emitirConversa } = require("../realtime/comentarios");
+const { emitirVotacao } = require("../realtime/votacoes");
 
 const router = express.Router();
 
@@ -77,7 +79,19 @@ router.delete("/:id", async (req, res) => {
   const user = await encontrarAlteravel(req, res);
   if (!user) return;
 
+  // A cascata muda conversas (sugestões e comentários do utilizador) e resultados de votações
+  const [sugestoesAfetadas, conversasAfetadas, votacoesAfetadas] = await Promise.all([
+    Suggestion.distinct("id", { authorId: user.id }),
+    Comment.distinct("suggestionId", { authorId: user.id }),
+    PollVote.distinct("pollId", { userId: user.id })
+  ]);
+
   await apagarUtilizador(user.id);
+
+  const conversas = new Set([...sugestoesAfetadas, ...conversasAfetadas]);
+  await Promise.all([...conversas].map((id) => emitirConversa(id)));
+  await Promise.all(votacoesAfetadas.map((id) => emitirVotacao(id)));
+
   res.status(204).end();
 });
 

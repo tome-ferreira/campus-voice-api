@@ -1,46 +1,23 @@
 const express = require("express");
 const crypto = require("crypto");
 const bcrypt = require("bcrypt");
-const rateLimit = require("express-rate-limit");
 const { User, Session } = require("../data/models");
 const { criarUtilizador } = require("../data/types");
 const auth = require("../middleware/auth");
+const {
+  rateLimitLogin,
+  rateLimitConfirmEmail,
+  rateLimitResendCode,
+  rateLimitRecuperacao,
+  rateLimitRedefinirPassword
+} = require("../middleware/limites");
 const { enviarCodigoConfirmacao, enviarCodigoRecuperacao } = require("../utils/email");
 const { formatarUtilizadorAtual } = require("../utils/respostas");
 const { erroValidacao, validarLogin, validarRegisto, validarCodigo, validarRecuperacao,validarCodigoRecuperacao, validarRedefinirPassword } = require("../utils/validacao");
 
 const router = express.Router();
 
-const rateLimitLogin = rateLimit({
-  windowMs: 60 * 1000, // 1 min
-  limit: 5,            
-  skipSuccessfulRequests: true, 
-  message: { message: "Demasiadas tentativas. Tenta novamente daqui a 1 minuto." },
-});
-
-const rateLimitConfirmEmail = rateLimit({
-  windowMs: 15 * 60 * 1000, // 5 min
-  limit: 2,                
-  message: { message: "Demasiadas tentativas. Tenta novamente daqui a 5 minutos." },
-});
-
-const rateLimitResendCode = rateLimit({
-  windowMs: 5 * 60 * 1000, // 5 min
-  limit: 2,                 
-  message: { message: "Demasiados pedidos. Tenta novamente daqui a 5 minutos." },
-});
-
-const rateLimitRecuperacao = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 3,
-  message: { message: "Demasiados pedidos. Tenta novamente daqui a 15 minutos." },
-});
-
-const rateLimitRedefinirPassword = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 5,
-  message: { message: "Demasiadas tentativas. Tenta novamente daqui a 15 minutos." },
-});
+const HASH_FICTICIO = bcrypt.hashSync(crypto.randomUUID(), 10);
 
 /* ---------- LOGIN / LOGOUT ---------- */
 
@@ -53,14 +30,12 @@ router.post("/login", rateLimitLogin, async (req, res) => {
 
   const user = await User.findOne({ email: email });
 
-  if (!user){
-    return res.status(401).json({ message: "Não existe nenhum utilizador com este email." });
-  }
+  // O bcrypt corre sempre (com um hash fictício se o email não existir) e a mensagem é a mesma:
+  // nem a resposta nem o tempo que demora revelam se existe uma conta com este email
+  const passwordCerta = await bcrypt.compare(req.body.password, user?.password || HASH_FICTICIO);
 
-  const passwordDesencriptar = await bcrypt.compare(req.body.password, user.password);
-
-  if (!passwordDesencriptar) {
-    return res.status(401).json({ message: "Password incorreta." });
+  if (!user || !passwordCerta) {
+    return res.status(401).json({ message: "Email ou password incorretos." });
   }
 
   if (user.emailVerified !== true) {

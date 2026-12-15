@@ -76,7 +76,15 @@ const html = ({ nome, codigo }) =>
 </body>
 </html>`;
 
+// Com SMTP_DISABLED=true (desenvolvimento e testes) não se envia nada: o código fica no log da API
+const smtpDesligado = () => process.env.SMTP_DISABLED === "true";
+
 const enviarCodigoConfirmacao = async ({ destino, nome = "estudante", codigo }) => {
+  if (smtpDesligado()) {
+    console.log(`[SMTP desligado] Código de confirmação para ${destino}: ${codigo}`);
+    return;
+  }
+
   await criarTransporte().sendMail({
     from: process.env.MAIL_FROM,
     to: destino,
@@ -86,6 +94,11 @@ const enviarCodigoConfirmacao = async ({ destino, nome = "estudante", codigo }) 
 };
 
 const enviarCodigoRecuperacao = async ({ destino, nome = "estudante", codigo }) => {
+  if (smtpDesligado()) {
+    console.log(`[SMTP desligado] Código de recuperação para ${destino}: ${codigo}`);
+    return;
+  }
+
   await criarTransporte().sendMail({
     from: process.env.MAIL_FROM,
     to: destino,

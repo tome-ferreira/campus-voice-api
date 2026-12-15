@@ -1,9 +1,9 @@
 const { Poll } = require("../data/models");
 const { carregarDados } = require("../data/db");
 const { formatarVotacao } = require("../utils/respostas");
-const { obterIo } = require("./index");
+const { obterIo, visualizadoresAtuais, emitirComSeguranca } = require("./index");
 
-const emitirVotacao = async (pollId) => {
+const emitirVotacao = emitirComSeguranca("poll:updated", async (pollId) => {
   const io = obterIo();
   if (!io) return;
 
@@ -18,14 +18,12 @@ const emitirVotacao = async (pollId) => {
   const dados = await carregarDados();
   const instanteAtual = Date.now();
 
-  // Emitir a votação para cada socket conectado
-  for (const socket of sockets) {
-    const viewer = socket.data.user;
-    if (!viewer) continue;
-    if (viewer.role !== "admin" && new Date(votacao.openedAt).getTime() > instanteAtual) continue;
+  // Emitir a votação para cada socket, formatada para quem está a ver agora
+  for (const { socket, user } of await visualizadoresAtuais(sockets, dados)) {
+    if (user.role !== "admin" && new Date(votacao.openedAt).getTime() > instanteAtual) continue;
 
-    socket.emit("poll:updated", formatarVotacao(votacao, viewer, dados));
+    socket.emit("poll:updated", formatarVotacao(votacao, user, dados));
   }
-};
+});
 
 module.exports = { emitirVotacao };
