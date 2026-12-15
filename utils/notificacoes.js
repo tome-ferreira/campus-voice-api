@@ -1,8 +1,9 @@
 const { criarId } = require("../data/db");
-const { Notification, Suggestion, SuggestionVote } = require("../data/models");
+const { Notification, Suggestion, SuggestionVote, Poll, User } = require("../data/models");
 const { criarNotificacao } = require("../data/types");
 const { formatarNotificacao, formatarContagemPorLer } = require("./respostas");
 const { nomeCompleto } = require("./format");
+const { votacaoFechada, votacaoAindaNaoAbriu } = require("./calculos");
 const { notificar } = require("../realtime/notificacoes");
 
 /* ---------- CRIAR E ENTREGAR ---------- */
@@ -77,9 +78,65 @@ const notificarMudancaDeSaldo = async (sugestao, saldoAntes, saldoDepois, votant
   });
 };
 
+/* ---------- VOTAÇÕES ---------- */
+
+const INTERVALO_VERIFICACAO = 15 * 1000; // 15 s
+
+const estadoVotacao = (votacao) => {
+  if (votacaoAindaNaoAbriu(votacao)) return "scheduled";
+  return votacaoFechada(votacao) ? "closed" : "open";
+};
+
+// Abrir e fechar dependem da hora, por isso compara-se o estado atual com o último já notificado.
+// Votações sem estado notificado (antigas ou do seed) ficam com o atual, sem notificar ninguém.
+const verificarEstadoVotacao = async (votacao) => {
+  try {
+    const estado = estadoVotacao(votacao);
+    const anterior = votacao.notifiedStatus ?? null;
+    if (estado === anterior) return;
+
+    // Só um pedido (ou a verificação periódica) muda o estado e notifica
+    const resultado = await Poll.updateOne(
+      { id: votacao.id, notifiedStatus: anterior },
+      { $set: { notifiedStatus: estado } }
+    );
+    if (resultado.modifiedCount === 0 || anterior === null || estado === "scheduled") return;
+
+    const utilizadores = await User.find({ role: "user", emailVerified: true }).select("id").lean();
+    await enviarNotificacoes(utilizadores.map((u) => u.id), {
+      type: estado === "open" ? "poll_opened" : "poll_closed",
+      title: votacao.title,
+      pollId: votacao.id
+    });
+  } catch (erro) {
+    console.error("Erro ao verificar o estado da votação:", erro);
+  }
+};
+
+const iniciarVerificacaoDeVotacoes = () => {
+  let aVerificar = false;
+  const verificar = async () => {
+    if (aVerificar) return;
+    aVerificar = true;
+    try {
+      const votacoes = await Poll.find().lean();
+      for (const votacao of votacoes) await verificarEstadoVotacao(votacao);
+    } catch (erro) {
+      console.error("Erro ao verificar as votações:", erro);
+    } finally {
+      aVerificar = false;
+    }
+  };
+
+  verificar();
+  return setInterval(verificar, INTERVALO_VERIFICACAO);
+};
+
 module.exports = {
   enviarNotificacoes,
   notificarComentario,
   saldoDaSugestao,
-  notificarMudancaDeSaldo
+  notificarMudancaDeSaldo,
+  verificarEstadoVotacao,
+  iniciarVerificacaoDeVotacoes
 };

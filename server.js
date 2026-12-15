@@ -7,6 +7,7 @@ const http = require("node:http");
 const { reiniciarDados, semearSeVazio, ligarMongoDB } = require("./data/db");
 const { iniciarRealtime } = require("./realtime");
 const { reiniciarLimites } = require("./middleware/limites");
+const { iniciarVerificacaoDeVotacoes } = require("./utils/notificacoes");
 
 const authRoutes = require("./routes/auth");
 const meRoutes = require("./routes/me");
@@ -81,6 +82,9 @@ const iniciarServidor = async () => {
     servidor.listen(PORT, () => {
       console.log(`API do CampusVoice a funcionar em http://localhost:${PORT}`);
     });
+
+    // Notifica quando as votações abrem ou fecham com o passar do tempo
+    iniciarVerificacaoDeVotacoes();
   } catch (erro) {
     console.error("Erro ao ligar ao MongoDB:", erro.message);
     process.exit(1);
