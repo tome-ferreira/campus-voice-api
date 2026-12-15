@@ -5,7 +5,8 @@ const {
   criarComentario,
   criarVotacao,
   criarVotoSugestao,
-  criarVotoVotacao
+  criarVotoVotacao,
+  criarNotificacao
 } = require("./types");
 
 /* ---------- SEED (os mesmos dados que a app tinha em mocks/) ---------- */
@@ -251,13 +252,28 @@ const criarPollVotes = () => [
   ...votosVotacao("p3", { p3o1: ["u1", ...idsUtilizadores(2, 7)], p3o2: idsUtilizadores(8, 11), p3o3: idsUtilizadores(12, 13) })
 ];
 
+// Notificações já recebidas pela Ana e pela Rita, coerentes com os comentários, votos e votações acima
+const notificacao = (id, userId, type, extra, createdAt, lida = false) =>
+  criarNotificacao({ id, userId, type, ...extra, createdAt, readAt: lida ? createdAt : null });
+
+const criarNotifications = () => [
+  notificacao("n1", "u1", "poll_closed", { title: "Data da Semana Académica", pollId: "p3" }, diasAtras(10), true),
+  notificacao("n2", "u1", "score_negative", { title: "Sinalização das salas no bloco B", suggestionId: "s8" }, diasAtras(3), true),
+  notificacao("n3", "u1", "poll_opened", { title: "Novo espaço no bloco C", pollId: "p2" }, diasAtras(2)),
+  notificacao("n4", "u1", "comment", { title: "Micro-ondas na cantina", actorName: "Carlos Gomes", suggestionId: "s7" }, diasAtras(1)),
+  notificacao("n5", "u2", "poll_opened", { title: "Novo espaço no bloco C", pollId: "p2" }, diasAtras(2)),
+  notificacao("n6", "u2", "comment", { title: "Mobiliário de jardim", actorName: "Pedro Martins", suggestionId: "s1" }, minutosAtras(110), true),
+  notificacao("n7", "u2", "reply", { title: "Mobiliário de jardim", actorName: "Carlos Gomes", suggestionId: "s1" }, minutosAtras(60))
+];
+
 const criarSeed = () => ({
   users: criarUsers(),
   suggestions: criarSuggestions(),
   comments: criarComments(),
   polls: criarPolls(),
   suggestionVotes: criarSuggestionVotes(),
-  pollVotes: criarPollVotes()
+  pollVotes: criarPollVotes(),
+  notifications: criarNotifications()
 });
 
-module.exports = { criarSeed };
+module.exports = { criarSeed, criarNotifications };
