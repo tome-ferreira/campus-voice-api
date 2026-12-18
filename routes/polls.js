@@ -8,6 +8,7 @@ const { formatarVotacao } = require("../utils/respostas");
 const { votacaoFechada } = require("../utils/calculos");
 const { erroValidacao, validarVotacao, validarReabertura } = require("../utils/validacao");
 const { emitirVotacao } = require("../realtime/votacoes");
+const { verificarEstadoVotacao } = require("../utils/notificacoes");
 
 const router = express.Router();
 
@@ -113,9 +114,12 @@ router.post("/", admin, async (req, res) => {
     description: dados.description,
     openedAt: dados.openedAt,
     closesAt: dados.closesAt,
-    options: dados.options.map((label, i) => ({ id: id + "o" + (i + 1), label }))
+    options: dados.options.map((label, i) => ({ id: id + "o" + (i + 1), label })),
+    notifiedStatus: "scheduled"
   });
   await Poll.create(votacao);
+  // Se já abriu, notifica agora; se abrir mais tarde, fica para a verificação periódica
+  await verificarEstadoVotacao(votacao);
 
   const estado = await carregarDados();
   res.status(201).json(formatarVotacao(votacao, req.user, estado));
@@ -139,6 +143,7 @@ router.post("/:id/close", admin, async (req, res) => {
   );
 
   await emitirVotacao(votacao.id);
+  await verificarEstadoVotacao(votacao);
   const dados = await carregarDados();
   res.json(formatarVotacao(votacao, req.user, dados));
 });
@@ -157,6 +162,7 @@ router.post("/:id/reopen", admin, async (req, res) => {
   await Poll.updateOne({ id: votacao.id }, { $set: { closesAt: votacao.closesAt } });
 
   await emitirVotacao(votacao.id);
+  await verificarEstadoVotacao(votacao);
   const dados = await carregarDados();
   res.json(formatarVotacao(votacao, req.user, dados));
 });

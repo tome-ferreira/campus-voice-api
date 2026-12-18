@@ -8,6 +8,7 @@ const { formatarConversa } = require("../utils/respostas");
 const { apagarComentarios } = require("../utils/calculos");
 const { erroValidacao, validarComentario } = require("../utils/validacao");
 const { emitirConversa } = require("../realtime/comentarios");
+const { notificarComentario } = require("../utils/notificacoes");
 
 const router = express.Router();
 
@@ -41,7 +42,8 @@ router.post("/suggestions/:id/comments", auth, async (req, res) => {
   }
 
   const parentId = req.body.parentId || null;
-  if (parentId && !(await Comment.exists({ id: parentId, suggestionId: sugestao.id }))) {
+  const pai = parentId ? await Comment.findOne({ id: parentId, suggestionId: sugestao.id }).lean() : null;
+  if (parentId && !pai) {
     return res.status(404).json({ message: "O comentário a que estás a responder já não existe." });
   }
 
@@ -56,6 +58,7 @@ router.post("/suggestions/:id/comments", auth, async (req, res) => {
   await Comment.create(comentario);
 
   await emitirConversa(sugestao.id);
+  await notificarComentario(sugestao, pai, req.user);
 
   const dados = await carregarDados();
   res.status(201).json({ commentId: comentario.id, ...formatarConversa(sugestao, req.user, dados) });

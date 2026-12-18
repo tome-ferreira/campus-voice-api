@@ -6,6 +6,18 @@
 const PAPEIS = ["user", "admin"];
 const ESTADOS_SUGESTAO = ["open", "applied"];
 const VALORES_VOTO = ["up", "down"];
+const TIPOS_NOTIFICACAO = [
+  "comment",
+  "reply",
+  "score_positive",
+  "score_negative",
+  "suggestion_deleted",
+  "suggestion_applied",
+  "poll_opened",
+  "poll_closed",
+  "role_promoted",
+  "role_demoted"
+];
 
 const criarUtilizador = ({
   id,
@@ -33,14 +45,15 @@ const criarUtilizador = ({
   isProtected
 });
 
-const criarSugestao = ({ id, title, body, authorId, createdAt, status = "open", appliedAt = null }) => ({
+const criarSugestao = ({ id, title, body, authorId, createdAt, status = "open", appliedAt = null, lastScoreSign = 0 }) => ({
   id,
   title,
   body,
   authorId,
   createdAt,
   status,
-  appliedAt
+  appliedAt,
+  lastScoreSign
 });
 
 const criarComentario = ({ id, suggestionId, parentId = null, authorId, body, createdAt }) => ({
@@ -55,28 +68,43 @@ const criarComentario = ({ id, suggestionId, parentId = null, authorId, body, cr
 
 const criarOpcao = ({ id, label }) => ({ id, label });
 
-const criarVotacao = ({ id, title, description, openedAt, closesAt, options = [] }) => ({
+const criarVotacao = ({ id, title, description, openedAt, closesAt, options = [], notifiedStatus = null }) => ({
   id,
   title,
   description,
   openedAt,
   closesAt,
-  options: options.map(criarOpcao)
+  options: options.map(criarOpcao),
+  notifiedStatus
 });
 
 const criarVotoSugestao = ({ userId, suggestionId, value }) => ({ userId, suggestionId, value });
 
 const criarVotoVotacao = ({ userId, pollId, optionId }) => ({ userId, pollId, optionId });
 
+const criarNotificacao = ({
+  id,
+  userId,
+  type,
+  title = null,
+  actorName = null,
+  suggestionId = null,
+  pollId = null,
+  createdAt,
+  readAt = null
+}) => ({ id, userId, type, title, actorName, suggestionId, pollId, createdAt, readAt });
+
 module.exports = {
   PAPEIS,
   ESTADOS_SUGESTAO,
   VALORES_VOTO,
+  TIPOS_NOTIFICACAO,
   criarUtilizador,
   criarSugestao,
   criarComentario,
   criarOpcao,
   criarVotacao,
   criarVotoSugestao,
-  criarVotoVotacao
+  criarVotoVotacao,
+  criarNotificacao
 };

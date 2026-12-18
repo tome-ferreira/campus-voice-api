@@ -6,6 +6,7 @@
    "scripts": {
       "start": "node server.js",
       "dev": "node --watch server.js",
+      "seed:notificacoes": "node seed-notificacoes.js",
       "test": "npx newman run postman/CampusVoice.postman_collection.json -e postman/CampusVoice.postman_environment.json"
    },
    "keywords": [],

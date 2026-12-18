@@ -4,6 +4,7 @@ const {
   comentariosLabel,
   votosLabel,
   respostasLabel,
+  notificacoesPorLerLabel,
   nomeCompleto,
   PAPEIS,
   ESTADOS_SUGESTAO,
@@ -217,11 +218,61 @@ const formatarVotacao = (votacao, viewer, dados) => {
   return resposta;
 };
 
+/* ---------- NOTIFICAÇÕES ---------- */
+
+// Título curto (para o alerta) e texto de cada tipo. Os títulos vêm entre «» e são cópias do momento.
+const TEXTOS_NOTIFICACAO = {
+  comment: (n) => ["Novo comentário", `${n.actorName} comentou a tua sugestão «${n.title}».`],
+  reply: (n) => ["Nova resposta", `${n.actorName} respondeu ao teu comentário em «${n.title}».`],
+  score_positive: (n) => ["Saldo positivo", `A tua sugestão «${n.title}» passou a ter mais votos a favor do que contra.`],
+  score_negative: (n) => ["Saldo negativo", `A tua sugestão «${n.title}» passou a ter mais votos contra do que a favor.`],
+  suggestion_deleted: (n) => ["Sugestão removida", `A tua sugestão «${n.title}» foi removida pela administração.`],
+  suggestion_applied: (n) => ["Sugestão aplicada", `A tua sugestão «${n.title}» foi marcada como aplicada.`],
+  poll_opened: (n) => ["Votação aberta", `A votação «${n.title}» está aberta. Participa!`],
+  poll_closed: (n) => ["Votação fechada", `A votação «${n.title}» fechou. Já podes ver os resultados.`],
+  role_promoted: () => ["Acesso de administração", "A tua conta passou a ter acesso à área de administração."],
+  role_demoted: () => ["Acesso de administração removido", "A tua conta deixou de ter acesso à área de administração."]
+};
+
+// Para onde a notificação leva; null se já não existir (ex.: sugestão apagada).
+// existentes: { suggestionIds: Set, pollIds: Set } (sem ele assume que tudo existe)
+const alvoNotificacao = (n, existentes) => {
+  if (n.type === "suggestion_deleted") return null;
+  if (n.suggestionId && (!existentes || existentes.suggestionIds.has(n.suggestionId))) {
+    return { type: "suggestion", id: n.suggestionId };
+  }
+  if (n.pollId && (!existentes || existentes.pollIds.has(n.pollId))) {
+    return { type: "poll", id: n.pollId };
+  }
+  return null;
+};
+
+const formatarNotificacao = (n, existentes) => {
+  const [title, message] = TEXTOS_NOTIFICACAO[n.type](n);
+  return {
+    id: n.id,
+    type: n.type,
+    title,
+    message,
+    createdAt: n.createdAt,
+    createdAtLabel: tempoRelativo(n.createdAt),
+    isRead: n.readAt !== null,
+    target: alvoNotificacao(n, existentes)
+  };
+};
+
+const formatarContagemPorLer = (unreadCount) => ({
+  unreadCount,
+  unreadCountLabel: notificacoesPorLerLabel(unreadCount)
+});
+
 module.exports = {
   formatarUtilizador,
   formatarUtilizadorAtual,
   formatarUtilizadorParaAdmin,
   formatarSugestao,
   formatarConversa,
-  formatarVotacao
+  formatarVotacao,
+  formatarNotificacao,
+  formatarContagemPorLer
 };
