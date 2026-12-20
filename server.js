@@ -3,7 +3,6 @@ require("dotenv").config();
 const http = require("node:http");
 const express = require("express");
 const cors = require("cors");
-const http = require("node:http");
 //const { reset } = require("./data/db");
 const { reiniciarDados, semearSeVazio, ligarMongoDB } = require("./data/db");
 const { iniciarRealtime } = require("./realtime");
@@ -14,7 +13,6 @@ const suggestionsRoutes = require("./routes/suggestions");
 const commentsRoutes = require("./routes/comments");
 const pollsRoutes = require("./routes/polls");
 const usersRoutes = require("./routes/users");
-const { iniciarRealtime } = require("./realtime");
 
 const app = express();
 
