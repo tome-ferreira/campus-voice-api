@@ -19,6 +19,9 @@ const notificationsRoutes = require("./routes/notifications");
 
 const app = express();
 
+// Atrás do proxy do Render: o IP real vem no X-Forwarded-For (preciso para os limites de pedidos)
+app.set("trust proxy", 1);
+
 const PORT = process.env.PORT || 3001;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "http://localhost:3000";
 

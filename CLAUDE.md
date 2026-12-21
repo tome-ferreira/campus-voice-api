@@ -17,29 +17,35 @@ API em Node.js + Express que serve a app `../campus-voice`. Contrato completo em
 - Respostas com `res.json(...)` e `res.status(...).json(...)`; `204` com `res.status(204).end()`.
 - Código simples, direto e académico: sem TypeScript, sem classes, sem camadas extra. Poucos comentários, em português, e separadores `/* ---------- SECÇÃO ---------- */`.
 - Nomes internos em português (`sugestao`, `votacao`, `encontrarSugestao`); campos do JSON em inglês (são o contrato com a app).
-- Dependências: só `express`, `cors` e `dotenv`. Não acrescentes outras sem necessidade real.
-- Porta em `PORT` (por defeito 3001), origem da app em `CORS_ORIGIN` (por defeito `http://localhost:3000`). Scripts: `npm start`, `npm run dev` (`node --watch`), `npm test` (Newman).
+- Dependências: `express`, `cors`, `dotenv`, `mongoose`, `bcrypt`, `socket.io`, `nodemailer` e `express-rate-limit`. Não acrescentes outras sem necessidade real.
+- Porta em `PORT` (por defeito 3001), origem da app em `CORS_ORIGIN` (por defeito `http://localhost:3000`). Restantes variáveis em `.env.example`. Scripts: `npm start`, `npm run dev` (`node --watch`), `npm test` (Newman).
 
 ## Estrutura
 
 ```
-server.js              app, cors, json, monta as rotas, /dev/reset, 404/500, listen
+server.js              app, trust proxy, cors, json, monta as rotas, /dev/reset, 404/500, liga à MongoDB, Socket.IO, listen
 data/types.js          modelos dos dados (criarUtilizador, criarSugestao, ...) e listas de valores; seed e rotas criam registos só por aqui
 data/seed.js           dados iniciais (os mesmos da app antes da API)
-data/db.js             arrays em memória (users, suggestions, comments, polls, suggestionVotes, pollVotes, sessions) + reset()
+data/ligacao.js        ligação à MongoDB (MONGODB_URI_PROD se IS_PROD=true, senão MONGODB_URI_STAGING)
+data/models.js         modelos Mongoose (User, Suggestion, Comment, Poll, SuggestionVote, PollVote, Session, Notification)
+data/db.js             carregarDados, reiniciarDados (/dev/reset), semearSeVazio
 middleware/auth.js     Bearer token → req.user (401)
 middleware/admin.js    exige role admin (403)
-routes/                auth.js, me.js, suggestions.js, comments.js, polls.js, users.js
+middleware/limites.js  limites de pedidos (express-rate-limit) nas rotas de autenticação
+routes/                auth.js, me.js, suggestions.js, comments.js, polls.js, users.js, notifications.js
+realtime/              Socket.IO: autenticação por token, salas e eventos (comentários, votações, notificações)
 utils/format.js        datas, tempo relativo, plurais e labels (PT-PT)
 utils/calculos.js      score, contagens, percentagens, estado da votação, cascatas
 utils/validacao.js     regras de validação (as que estavam nos schemas zod da app)
 utils/respostas.js     objetos prontos a mostrar (formatarSugestao, formatarVotacao, ...) com as flags can*
+utils/email.js         envio de emails (Nodemailer/SMTP; SMTP_DISABLED=true escreve os códigos no log)
+utils/notificacoes.js  criação de notificações e verificação periódica das votações
 postman/               coleção v2.1 + environment
 ```
 
 ## Dados
 
-- Em memória, semeados ao arrancar. Sem base de dados por agora.
+- MongoDB (Atlas) com Mongoose; bases de staging e produção separadas. Semeados só se a coleção `users` estiver vazia.
 - Votos guardados por utilizador (`suggestionVotes`, `pollVotes`); scores e contagens são sempre calculados a partir deles, nunca guardados.
 - `admin@ipvc.pt` é a conta protegida (`isProtected: true`).
 
@@ -50,11 +56,12 @@ postman/               coleção v2.1 + environment
 
 ## Autenticação (mínima, de propósito)
 
-- Só fazem login `ana.silva@ipvc.pt` e `admin@ipvc.pt` (`password123`, em texto simples no seed).
-- Token UUID num objeto de sessões em memória; sem expiração.
-- Registo, confirmação de email, reenvio de código, recuperação e alteração de password validam o body e respondem `501`.
+- Passwords guardadas com bcrypt. No seed, `ana.silva@ipvc.pt` e `admin@ipvc.pt` têm `password123`; os restantes `password`.
+- Token UUID guardado na coleção `sessions`; sem expiração, termina no logout.
+- Registo, confirmação de email, reenvio de código e recuperação de password estão implementados; a alteração de password (`PUT /me/password`) responde `501`.
 
 ## Fluxo de trabalho
 
-- Depois de mudar a API: arrancar (`npm start`) e correr `npm test` (Newman). Todos os testes têm de passar.
+- Depois de mudar a API: arrancar (`npm start`, com a base de staging e `SMTP_DISABLED=true`) e correr `npm test` (Newman). Todos os testes têm de passar.
+- Deploy no Render: `NODE_ENV=production` (desliga o `/dev/reset`), `IS_PROD=true` e `CORS_ORIGIN` com o URL exato da app.
 - Qualquer endpoint ou campo novo entra em `API.md` e na coleção Postman (com testes).
