@@ -60,7 +60,9 @@ As principais variáveis disponíveis em [.env.example](.env.example) são:
 ```env
 PORT=3001
 CORS_ORIGIN=http://localhost:3000
-MONGODB_URI=mongodb://127.0.0.1:27017/campus-voice
+IS_PROD=false
+MONGODB_URI_STAGING=mongodb://127.0.0.1:27017/campus-voice
+MONGODB_URI_PROD=
 
 SMTP_DISABLED=false
 SMTP_HOST=smtp.gmail.com
@@ -77,7 +79,9 @@ MAIL_FROM=CampusVoice <email@gmail.com>
 |---|---|
 | `PORT` | Porta da API. Valor predefinido: `3001` |
 | `CORS_ORIGIN` | Origem permitida da aplicação. Valor predefinido: `http://localhost:3000` |
-| `MONGODB_URI` | Ligação à base de dados MongoDB |
+| `IS_PROD` | Usa `true` para ligar à base de dados de produção; com `false` (ou vazio) usa a de staging |
+| `MONGODB_URI_STAGING` | Ligação à base de dados MongoDB de staging |
+| `MONGODB_URI_PROD` | Ligação à base de dados MongoDB de produção |
 | `SMTP_DISABLED` | Usa `true` para não enviar emails; os códigos são escritos no log da API |
 | `SMTP_HOST` | Servidor SMTP |
 | `SMTP_PORT` | Porta SMTP |
@@ -183,7 +187,7 @@ Os testes usam **Newman**, uma ferramenta de linha de comandos que executa autom
 
 Antes de executar os testes:
 
-1. Configura a MongoDB em `MONGODB_URI`.
+1. Configura a MongoDB de staging em `MONGODB_URI_STAGING` (com `IS_PROD=false`).
 2. Usa `SMTP_DISABLED=true` no `.env`.
 3. Arranca a API.
 
