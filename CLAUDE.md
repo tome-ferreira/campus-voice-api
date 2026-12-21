@@ -58,10 +58,10 @@ postman/               coleção v2.1 + environment
 
 - Passwords guardadas com bcrypt. No seed, `ana.silva@ipvc.pt` e `admin@ipvc.pt` têm `password123`; os restantes `password`.
 - Token UUID guardado na coleção `sessions`; sem expiração, termina no logout.
-- Registo, confirmação de email, reenvio de código e recuperação de password estão implementados; a alteração de password (`PUT /me/password`) responde `501`.
+- Registo, confirmação de email, reenvio de código e recuperação de password estão implementados (desligáveis com `EMAIL_CONFIRMATION_DISABLED=true`, anunciado em `GET /auth/options`); a alteração de password (`PUT /me/password`) responde `501`.
 
 ## Fluxo de trabalho
 
 - Depois de mudar a API: arrancar (`npm start`, com a base de staging e `SMTP_DISABLED=true`) e correr `npm test` (Newman). Todos os testes têm de passar.
-- Deploy no Render: `NODE_ENV=production` (desliga o `/dev/reset`), `IS_PROD=true`, `CORS_ORIGIN` com o URL exato da app e `SMTP_DISABLED=true` (o plano gratuito bloqueia SMTP: sem emails, códigos só no log; ver README).
+- Deploy no Render: `NODE_ENV=production` (desliga o `/dev/reset`), `IS_PROD=true`, `CORS_ORIGIN` com o URL exato da app, `SMTP_DISABLED=true` e `EMAIL_CONFIRMATION_DISABLED=true` (o plano gratuito bloqueia SMTP: contas confirmadas ao criar, sem recuperação de password; a app lê `GET /auth/options`; ver README).
 - Qualquer endpoint ou campo novo entra em `API.md` e na coleção Postman (com testes).

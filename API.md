@@ -10,11 +10,11 @@ cp .env.example .env     # PORT=3001, CORS_ORIGIN=http://localhost:3000
 npm start                # ou: npm run dev (reinicia ao gravar, node --watch)
 ```
 
-A API fica em `http://localhost:3001`. Utilizar o MongoDB através do Mongoose. Copia `.env.example` para `.env` e configura `MONGODB_URI_STAGING` e `MONGODB_URI_PROD` com as ligações às bases de dados (por exemplo, `mongodb://127.0.0.1:27017/campus-voice` para MongoDB local); `IS_PROD=true` usa a de produção e `IS_PROD=false` a de staging. Para enviar códigos de confirmação e recuperação, configura também `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` com os dados do teu fornecedor de email. Com Gmail, usa uma palavra-passe de aplicação em `SMTP_PASS`, não uses a palavra-passe normal da conta. Com `SMTP_DISABLED=true` não é enviado nenhum email: os códigos aparecem no log da API (útil em desenvolvimento e nos testes). No primeiro arranque, os dados de exemplo são inseridos se a coleção `users` estiver vazia. Os dados permanecem após reiniciar a API; `POST /dev/reset` apaga os dados das coleções da API e volta a inserir o seed (apenas fora de `NODE_ENV=production`).
+A API fica em `http://localhost:3001`. Utilizar o MongoDB através do Mongoose. Copia `.env.example` para `.env` e configura `MONGODB_URI_STAGING` e `MONGODB_URI_PROD` com as ligações às bases de dados (por exemplo, `mongodb://127.0.0.1:27017/campus-voice` para MongoDB local); `IS_PROD=true` usa a de produção e `IS_PROD=false` a de staging. Para enviar códigos de confirmação e recuperação, configura também `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` com os dados do teu fornecedor de email. Com Gmail, usa uma palavra-passe de aplicação em `SMTP_PASS`, não uses a palavra-passe normal da conta. Com `SMTP_DISABLED=true` não é enviado nenhum email: os códigos aparecem no log da API (útil em desenvolvimento e nos testes). Com `EMAIL_CONFIRMATION_DISABLED=true` (servidor sem envio de emails, ex.: plano gratuito do Render) as contas são criadas já confirmadas, o login não exige confirmação e a recuperação de password fica indisponível (ver `GET /auth/options`). No primeiro arranque, os dados de exemplo são inseridos se a coleção `users` estiver vazia. Os dados permanecem após reiniciar a API; `POST /dev/reset` apaga os dados das coleções da API e volta a inserir o seed (apenas fora de `NODE_ENV=production`).
 
 Numa base de dados que já tem dados (criada antes das notificações), `npm run seed:notificacoes` junta as notificações de exemplo da Ana e da Rita sem apagar nem alterar mais nada: só atua se a coleção `notifications` estiver vazia e só para utilizadores que existam.
 
-Testes: com o MongoDB e a API a correr com `SMTP_DISABLED=true`, `npm test` (corre a coleção Postman com Newman). A coleção chama `POST /dev/reset`, que também repõe os limites de pedidos, por isso pode ser repetida.
+Testes: com o MongoDB e a API a correr com `SMTP_DISABLED=true` e `EMAIL_CONFIRMATION_DISABLED=false`, `npm test` (corre a coleção Postman com Newman). A coleção chama `POST /dev/reset`, que também repõe os limites de pedidos, por isso pode ser repetida.
 
 
 ## Utilizadores de exemplo
@@ -161,18 +161,21 @@ Comentários de topo do mais recente para o mais antigo e respostas por ordem cr
 
 | Método | URL | Auth | Body | Resposta |
 |---|---|---|---|---|
+| GET | `/auth/options` | nenhuma | – | `200 { requiresEmailConfirmation, canRecoverPassword }` |
 | POST | `/auth/login` | nenhuma | `{ email, password }` | `200 { token, user }` |
 | POST | `/auth/logout` | utilizador | – | `204` |
 | GET | `/auth/me` | utilizador | – | `200` utilizador (com `greeting`) |
-| POST | `/auth/register` | nenhuma | `{ firstName, lastName, email, password, confirmPassword }` | `201 { message }` |
+| POST | `/auth/register` | nenhuma | `{ firstName, lastName, email, password, confirmPassword }` | `201 { message, requiresEmailConfirmation }` |
 | POST | `/auth/confirm-email` | nenhuma | `{ code }` | `200 { message }` |
 | POST | `/auth/resend-code` | nenhuma | `{ email }` | `200 { message }` |
 | POST | `/auth/forgot-password` | nenhuma | `{ email }` | `200 { message }` |
 | POST | `/auth/verify-reset-code` | nenhuma | `{ email, code }` | `200 { message }` |
 | POST | `/auth/reset-password` | nenhuma | `{ email, code, newPassword, confirmNewPassword }` | `200 { message }` |
 
-- Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos." (a mesma resposta para email inexistente e password errada, para não revelar se a conta existe), `401` "Conta não confirmada, tens de confirmar o teu email." (só com a password certa), `429` após 5 falhas no mesmo minuto.
-- Registo: cria a conta por confirmar e envia por email um código de 6 dígitos. `400` (validação), `409` (email já registado). Só se faz login depois de confirmar.
+- Opções: `GET /auth/options` diz à app que fluxos dependentes de email existem neste servidor. Ambos `true` normalmente; ambos `false` com `EMAIL_CONFIRMATION_DISABLED=true`. A app usa-os para decidir se mostra a página do código depois do registo e o link de recuperação de password.
+- Login: `400` (`email`: "Indica o teu email." / "Indica um email válido."; `password`: "Indica a tua password."), `401` "Email ou password incorretos." (a mesma resposta para email inexistente e password errada, para não revelar se a conta existe), `401` "Conta não confirmada, tens de confirmar o teu email." (só com a password certa e com a confirmação ativa), `429` após 5 falhas no mesmo minuto.
+- Registo: cria a conta por confirmar e envia por email um código de 6 dígitos; responde `{ message, requiresEmailConfirmation: true }`. Só se faz login depois de confirmar. Com `EMAIL_CONFIRMATION_DISABLED=true` cria a conta já confirmada, não envia email e responde `{ message: "Conta criada. Já podes iniciar sessão.", requiresEmailConfirmation: false }`. `400` (validação), `409` (email já registado).
+- Sem emails (`EMAIL_CONFIRMATION_DISABLED=true`): `confirm-email` e `resend-code` respondem `409` "A confirmação de email não está ativa: as contas ficam confirmadas ao serem criadas."; `forgot-password`, `verify-reset-code` e `reset-password` respondem `501` "A recuperação de password não está disponível de momento."
 - Confirmar email: `400` com `errors.code` para código inválido ou expirado; `429` após 2 tentativas em 5 minutos.
 - Reenviar código: gera e envia um código novo a uma conta por confirmar; `404` se não houver conta por confirmar com esse email; `429` após 2 pedidos em 5 minutos.
 - Recuperar password: `POST /auth/forgot-password` envia por email um código de 6 dígitos válido durante 10 minutos. Limite de 3 pedidos por 15 minutos.

@@ -91,6 +91,42 @@
       "description": "Login, utilizador atual e logout. Os pedidos de login guardam o token nas variáveis token, userToken e adminToken.",
       "item": [
         {
+          "name": "Opções de autenticação",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/options",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "options"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Com emails ativos pede confirmação e permite recuperar a password\", () => {",
+                  "  pm.expect(json.requiresEmailConfirmation).to.eql(true);",
+                  "  pm.expect(json.canRecoverPassword).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Login (utilizador comum)",
           "request": {
             "method": "POST",
@@ -5026,7 +5062,8 @@
                 "exec": [
                   "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
                   "const json = pm.response.json();",
-                  "pm.test(\"Pede para confirmar o email\", () => pm.expect(json.message).to.eql(\"Conta criada. Verifica o teu email para confirmares a conta.\"));"
+                  "pm.test(\"Pede para confirmar o email\", () => pm.expect(json.message).to.eql(\"Conta criada. Verifica o teu email para confirmares a conta.\"));",
+                  "pm.test(\"Indica que a conta precisa de confirmação\", () => pm.expect(json.requiresEmailConfirmation).to.eql(true));"
                 ]
               }
             }

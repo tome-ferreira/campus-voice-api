@@ -65,6 +65,7 @@ MONGODB_URI_STAGING=mongodb://127.0.0.1:27017/campus-voice
 MONGODB_URI_PROD=
 
 SMTP_DISABLED=false
+EMAIL_CONFIRMATION_DISABLED=false
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_SECURE=false
@@ -83,6 +84,7 @@ MAIL_FROM=CampusVoice <email@gmail.com>
 | `MONGODB_URI_STAGING` | Ligação à base de dados MongoDB de staging |
 | `MONGODB_URI_PROD` | Ligação à base de dados MongoDB de produção |
 | `SMTP_DISABLED` | Usa `true` para não enviar emails; os códigos são escritos no log da API |
+| `EMAIL_CONFIRMATION_DISABLED` | Usa `true` num servidor que não envia emails: as contas ficam confirmadas ao criar, o login não exige confirmação e a recuperação de password fica indisponível. A app sabe-o por `GET /auth/options` |
 | `SMTP_HOST` | Servidor SMTP |
 | `SMTP_PORT` | Porta SMTP |
 | `SMTP_SECURE` | Usa `true` para SMTP seguro |
@@ -135,6 +137,7 @@ Os tokens são armazenados na coleção `sessions` e terminam no logout, quando 
 | Área | Exemplos |
 |---|---|
 | Autenticação por token | `/auth/login`, `/auth/logout` |
+| Opções de autenticação | `/auth/options` |
 | Registo | `/auth/register` |
 | Confirmação de email | `/auth/confirm-email`, `/auth/resend-code` |
 | Recuperação de password | `/auth/forgot-password`, `/auth/verify-reset-code`, `/auth/reset-password` |
@@ -201,19 +204,23 @@ Variáveis de ambiente no Render:
 | `MONGODB_URI_PROD` | ligação ao MongoDB Atlas (em *Network Access* tem de estar permitido `0.0.0.0/0`) |
 | `CORS_ORIGIN` | URL exato da app, sem `/` no fim |
 | `SMTP_DISABLED` | `true` |
+| `EMAIL_CONFIRMATION_DISABLED` | `true` |
 
 `PORT` não é definida: o Render atribui-a. A API usa `trust proxy` para os limites de pedidos contarem o IP real de cada cliente.
 
 ### Limitação: sem envio de emails
 
-O plano gratuito do Render bloqueia as ligações às portas SMTP (25, 465 e 587), por isso a API publicada **não envia emails**. Por esse motivo usa `SMTP_DISABLED=true`: em vez de enviar, escreve os códigos no log do serviço (*Logs* no painel do Render).
+O plano gratuito do Render bloqueia as ligações às portas SMTP (25, 465 e 587), por isso a API publicada **não envia emails**. Por esse motivo usa `SMTP_DISABLED=true` (não tenta enviar) e `EMAIL_CONFIRMATION_DISABLED=true` (não depende de emails).
 
 Consequências:
 
-- **Login com as contas existentes**: funciona normalmente.
-- **Registo**: a conta é criada (`201`), mas fica por confirmar e não consegue iniciar sessão (`401 "Conta não confirmada..."`) até ser introduzido o código de confirmação. O código só está visível no log do Render, na linha `[SMTP desligado] Código de confirmação para <email>: <código>`.
-- **Reenvio do código**: gera um código novo, também só no log.
-- **Recuperação de password**: o código também só aparece no log (`[SMTP desligado] Código de recuperação ...`).
+- **Login**: funciona normalmente, sem exigir confirmação de email (também para contas criadas antes por confirmar).
+- **Registo**: a conta é criada já confirmada (`201 { message: "Conta criada. Já podes iniciar sessão.", requiresEmailConfirmation: false }`) e pode iniciar sessão logo.
+- **Confirmação de email e reenvio do código**: respondem `409`.
+- **Recuperação de password**: `forgot-password`, `verify-reset-code` e `reset-password` respondem `501`. Uma password esquecida só pode ser reposta diretamente na base de dados.
+- A app lê `GET /auth/options` (`requiresEmailConfirmation`, `canRecoverPassword`) para não mostrar as páginas de código nem o link de recuperação.
+
+Só com `SMTP_DISABLED=true` (sem `EMAIL_CONFIRMATION_DISABLED`) as contas novas ficariam por confirmar e o código só apareceria no log do Render (*Logs*, linha `[SMTP desligado] Código de confirmação para <email>: <código>`).
 
 Não se deve usar `SMTP_DISABLED=false` no plano gratuito: a ligação ao SMTP fica pendurada até expirar, o registo demora cerca de 2 minutos a responder e a recuperação de password responde `500`.
 

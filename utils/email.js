@@ -79,6 +79,10 @@ const html = ({ nome, codigo }) =>
 // Com SMTP_DISABLED=true (desenvolvimento e testes) não se envia nada: o código fica no log da API
 const smtpDesligado = () => process.env.SMTP_DISABLED === "true";
 
+// Com EMAIL_CONFIRMATION_DISABLED=true (ex.: Render gratuito, sem SMTP) as contas ficam logo confirmadas
+// e não há recuperação de password por email
+const confirmacaoEmailDesligada = () => process.env.EMAIL_CONFIRMATION_DISABLED === "true";
+
 const enviarCodigoConfirmacao = async ({ destino, nome = "estudante", codigo }) => {
   if (smtpDesligado()) {
     console.log(`[SMTP desligado] Código de confirmação para ${destino}: ${codigo}`);
@@ -121,4 +125,4 @@ const enviarCodigoRecuperacao = async ({ destino, nome = "estudante", codigo }) 
   });
 };
 
-module.exports = { enviarCodigoConfirmacao, enviarCodigoRecuperacao };
+module.exports = { enviarCodigoConfirmacao, enviarCodigoRecuperacao, confirmacaoEmailDesligada };

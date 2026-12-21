@@ -11,13 +11,38 @@ const {
   rateLimitRecuperacao,
   rateLimitRedefinirPassword
 } = require("../middleware/limites");
-const { enviarCodigoConfirmacao, enviarCodigoRecuperacao } = require("../utils/email");
+const { enviarCodigoConfirmacao, enviarCodigoRecuperacao, confirmacaoEmailDesligada } = require("../utils/email");
 const { formatarUtilizadorAtual } = require("../utils/respostas");
 const { erroValidacao, validarLogin, validarRegisto, validarCodigo, validarRecuperacao,validarCodigoRecuperacao, validarRedefinirPassword } = require("../utils/validacao");
 
 const router = express.Router();
 
 const HASH_FICTICIO = bcrypt.hashSync(crypto.randomUUID(), 10);
+
+/* ---------- SEM EMAILS ---------- */
+
+// Com EMAIL_CONFIRMATION_DISABLED=true não há códigos por email: estas rotas ficam indisponíveis
+const exigirConfirmacaoEmail = (req, res, next) => {
+  if (confirmacaoEmailDesligada()) {
+    return res.status(409).json({ message: "A confirmação de email não está ativa: as contas ficam confirmadas ao serem criadas." });
+  }
+  next();
+};
+
+const exigirRecuperacaoPassword = (req, res, next) => {
+  if (confirmacaoEmailDesligada()) {
+    return res.status(501).json({ message: "A recuperação de password não está disponível de momento." });
+  }
+  next();
+};
+
+// O que a app pode mostrar antes do login (fluxos que dependem do envio de emails)
+router.get("/options", (req, res) => {
+  res.json({
+    requiresEmailConfirmation: !confirmacaoEmailDesligada(),
+    canRecoverPassword: !confirmacaoEmailDesligada()
+  });
+});
 
 /* ---------- LOGIN / LOGOUT ---------- */
 
@@ -38,7 +63,7 @@ router.post("/login", rateLimitLogin, async (req, res) => {
     return res.status(401).json({ message: "Email ou password incorretos." });
   }
 
-  if (user.emailVerified !== true) {
+  if (user.emailVerified !== true && !confirmacaoEmailDesligada()) {
     return res.status(401).json({ message: "Conta não confirmada, tens de confirmar o teu email." });
   }
 
@@ -74,7 +99,8 @@ router.post("/register", async (req, res) => {
   }
 
   const passwordEncriptada = await bcrypt.hash(req.body.password, 10);
-  const verificationCode = crypto.randomInt(100000, 1000000).toString();
+  const semConfirmacao = confirmacaoEmailDesligada();
+  const verificationCode = semConfirmacao ? null : crypto.randomInt(100000, 1000000).toString();
 
   await User.create(criarUtilizador({
     id: crypto.randomUUID(),
@@ -82,9 +108,13 @@ router.post("/register", async (req, res) => {
     lastName: req.body.lastName.trim(),
     email: email,
     password: passwordEncriptada,
-    emailVerified: false,
+    emailVerified: semConfirmacao,
     verificationCode: verificationCode
   }));
+
+  if (semConfirmacao) {
+    return res.status(201).json({ message: "Conta criada. Já podes iniciar sessão.", requiresEmailConfirmation: false });
+  }
 
   try {
     await enviarCodigoConfirmacao({
@@ -96,10 +126,10 @@ router.post("/register", async (req, res) => {
     console.error("Erro ao enviar o email de confirmação:", e.message);
   }
 
-  res.status(201).json({ message: "Conta criada. Verifica o teu email para confirmares a conta." });
+  res.status(201).json({ message: "Conta criada. Verifica o teu email para confirmares a conta.", requiresEmailConfirmation: true });
 });
 
-router.post("/confirm-email", rateLimitConfirmEmail, async (req, res) => {
+router.post("/confirm-email", exigirConfirmacaoEmail, rateLimitConfirmEmail, async (req, res) => {
   if (erroValidacao(res, validarCodigo(req.body))) return;
 
   const code = String(req.body.code).trim();
@@ -122,7 +152,7 @@ router.post("/confirm-email", rateLimitConfirmEmail, async (req, res) => {
   res.json({ message: "Email confirmado. Já podes iniciar sessão." });
 });
 
-router.post("/resend-code", rateLimitResendCode, async (req, res) => {
+router.post("/resend-code", exigirConfirmacaoEmail, rateLimitResendCode, async (req, res) => {
   const email = String(req.body.email).trim().toLowerCase();
   console.log("Email", email);
   const user = await User.findOne({ email: email, emailVerified: false });
@@ -156,7 +186,7 @@ router.post("/resend-code", rateLimitResendCode, async (req, res) => {
   res.json({ message: "Novo email enviado com sucesso." });
 });
 
-router.post("/forgot-password", rateLimitRecuperacao, async (req, res) => {
+router.post("/forgot-password", exigirRecuperacaoPassword, rateLimitRecuperacao, async (req, res) => {
   const { errors, email } = validarRecuperacao(req.body);
   if (erroValidacao(res, errors)) return;
 
@@ -187,7 +217,7 @@ router.post("/forgot-password", rateLimitRecuperacao, async (req, res) => {
   res.json({ message });
 });
 
-router.post("/verify-reset-code", rateLimitRedefinirPassword, async (req, res) => {
+router.post("/verify-reset-code", exigirRecuperacaoPassword, rateLimitRedefinirPassword, async (req, res) => {
   const { errors, email } = validarCodigoRecuperacao(req.body);
   if (erroValidacao(res, errors)) return;
 
@@ -209,7 +239,7 @@ router.post("/verify-reset-code", rateLimitRedefinirPassword, async (req, res) =
   res.json({ message: "Código confirmado." });
 });
 
-router.post("/reset-password", rateLimitRedefinirPassword, async (req, res) => {
+router.post("/reset-password", exigirRecuperacaoPassword, rateLimitRedefinirPassword, async (req, res) => {
   const { errors, email } = validarRedefinirPassword(req.body);
   if (erroValidacao(res, errors)) return;
 
