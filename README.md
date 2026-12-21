@@ -181,6 +181,44 @@ Eventos principais:
 
 Os formatos enviados estão descritos em [API.md](API.md).
 
+## Publicação no Render
+
+A API está publicada num **Web Service gratuito** do Render, com a base de dados no MongoDB Atlas.
+
+| Campo | Valor |
+|---|---|
+| Runtime | Node |
+| Build Command | `npm install` |
+| Start Command | `npm start` |
+
+Variáveis de ambiente no Render:
+
+| Variável | Valor |
+|---|---|
+| `NODE_ENV` | `production` (desliga o `POST /dev/reset`) |
+| `NODE_VERSION` | `22` |
+| `IS_PROD` | `true` |
+| `MONGODB_URI_PROD` | ligação ao MongoDB Atlas (em *Network Access* tem de estar permitido `0.0.0.0/0`) |
+| `CORS_ORIGIN` | URL exato da app, sem `/` no fim |
+| `SMTP_DISABLED` | `true` |
+
+`PORT` não é definida: o Render atribui-a. A API usa `trust proxy` para os limites de pedidos contarem o IP real de cada cliente.
+
+### Limitação: sem envio de emails
+
+O plano gratuito do Render bloqueia as ligações às portas SMTP (25, 465 e 587), por isso a API publicada **não envia emails**. Por esse motivo usa `SMTP_DISABLED=true`: em vez de enviar, escreve os códigos no log do serviço (*Logs* no painel do Render).
+
+Consequências:
+
+- **Login com as contas existentes**: funciona normalmente.
+- **Registo**: a conta é criada (`201`), mas fica por confirmar e não consegue iniciar sessão (`401 "Conta não confirmada..."`) até ser introduzido o código de confirmação. O código só está visível no log do Render, na linha `[SMTP desligado] Código de confirmação para <email>: <código>`.
+- **Reenvio do código**: gera um código novo, também só no log.
+- **Recuperação de password**: o código também só aparece no log (`[SMTP desligado] Código de recuperação ...`).
+
+Não se deve usar `SMTP_DISABLED=false` no plano gratuito: a ligação ao SMTP fica pendurada até expirar, o registo demora cerca de 2 minutos a responder e a recuperação de password responde `500`.
+
+Para voltar a enviar emails há duas soluções: passar o serviço para um plano pago do Render (as portas 465 e 587 ficam disponíveis e basta configurar as variáveis `SMTP_*`) ou enviar os emails pela API HTTP de um fornecedor (por exemplo Brevo), que usa a porta 443.
+
 ## Testes
 
 Os testes usam **Newman**, uma ferramenta de linha de comandos que executa automaticamente uma coleção criada no Postman.
